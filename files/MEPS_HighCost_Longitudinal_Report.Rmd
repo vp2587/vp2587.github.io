@@ -1,0 +1,520 @@
+---
+title: "Who Stays High-Cost? Transition Models and Prediction of Persistent High Healthcare Spending in the MEPS Panel 23 Four-Year Longitudinal File, 2018--2021"
+author: "Veerapetch Petchger"
+date: "BIST P8157: Analysis of Longitudinal Data, Fall 2026"
+output:
+  pdf_document:
+    number_sections: true
+    fig_caption: true
+fontsize: 12pt
+geometry: margin=1in
+header-includes:
+  - \usepackage{setspace}
+  - \doublespacing
+  - \usepackage{booktabs}
+  - \usepackage{float}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      fig.align = "center", fig.pos = "htbp")
+
+## packages
+library(haven)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(knitr)
+library(kableExtra)
+library(geepack)   ## GEE transition model
+library(glmmTMB)   ## random-intercept dynamic logistic models
+library(survey)    ## survey-weighted sensitivity analysis
+library(pROC)      ## AUC, DeLong tests, ROC curves
+library(gbm)       ## gradient boosted trees
+```
+
+```{r data, include=FALSE}
+## DATA: MEPS HC-236 (Panel 23 Four-Year Longitudinal File), Stata format.
+## Download h236dta.zip from meps.ahrq.gov (search "HC-236") and unzip
+## h236.dta into the same folder as this Rmd before knitting.
+## The random-effects and boosting chunks take a few minutes on first knit.
+
+cond_stub <- c("HIBPDXY", "CHDDXY", "STRKDXY", "EMPHDXY", "CHOLDXY",
+               "ARTHDXY", "ASTHDXY", "CANCERY")
+vars <- c("DUPERSID", "ALL9RDS", "LONGWT", "VARSTR", "VARPSU", "SEX", "RACETHX", "RTHLTH1",
+          paste0(rep(c(cond_stub, "POVCATY", "INSCOVY", "TOTEXPY",
+                       "ERTOTY", "IPDISY", "OBTOTVY", "RXTOTY"), each = 4), 1:4),
+          paste0("DIABDXY", 1:4, "_M18"), paste0("AGEY", 1:4, "X"))
+meps <- read_dta("h236.dta", col_select = all_of(vars))
+
+n_all  <- nrow(meps)
+n_9rds <- sum(meps$ALL9RDS == 1)
+
+## analytic sample: adults (18+ in 2018) with data in all 9 rounds
+analytic <- meps %>%
+  filter(ALL9RDS == 1, AGEY1X >= 18) %>%
+  zap_labels() %>%
+  rename_with(~ sub("^DIABDXY([1-4])_M18$", "DIABDXY\\1", .x)) %>%
+  rename_with(~ sub("^AGEY([1-4])X$", "AGEY\\1", .x))
+n_adult <- nrow(analytic)
+```
+
+```{r long, include=FALSE}
+## wide -> long (one row per person-year); "CANCERY1" becomes CANCER, etc.
+cvars <- c("HIBPDX", "CHDDX", "STRKDX", "EMPHDX", "CHOLDX",
+           "ARTHDX", "ASTHDX", "CANCER", "DIABDX")
+
+long <- analytic %>%
+  pivot_longer(matches("Y[1-4]$"), names_to = c(".value", "year"),
+               names_pattern = "(.*)Y([1-4])$") %>%
+  mutate(year = 2017 + as.integer(year),
+         ## conditions: 1 = yes, 2 = no; the few negative (unknown) codes count as not reported
+         n_unknown_cond = rowSums(across(all_of(cvars), ~ .x < 0)),
+         across(all_of(cvars), ~ as.integer(.x == 1)),
+         ncond   = rowSums(across(all_of(cvars))),
+         ncond_c = factor(pmin(ncond, 3), 0:3, c("0", "1", "2", "3+")),
+         across(c(ERTOT, IPDIS, OBTOTV, RXTOT), ~ pmax(.x, 0))) %>%
+  group_by(year) %>%
+  ## high-cost = top 10% (top 5% in sensitivity analysis) of that year's spending
+  mutate(thr10 = quantile(TOTEXP, 0.90), thr5 = quantile(TOTEXP, 0.95),
+         high  = as.integer(TOTEXP >= thr10),
+         high5 = as.integer(TOTEXP >= thr5)) %>%
+  ungroup()
+
+n_unknown <- sum(long$n_unknown_cond)
+thr <- long %>% distinct(year, thr10) %>% arrange(year)
+
+## number of years each person was high-cost
+yrs_high <- long %>% group_by(DUPERSID) %>% summarise(k = sum(high))
+n_ever   <- sum(yrs_high$k > 0)
+n_once   <- sum(yrs_high$k == 1)
+n_all4   <- sum(yrs_high$k == 4)
+
+## share of total spending incurred by the top 10% in each year
+top_share <- long %>% group_by(year) %>%
+  summarise(s = sum(TOTEXP[high == 1]) / sum(TOTEXP)) %>% pull(s)
+```
+
+```{r trans, include=FALSE}
+## transitions: outcome in year t, all predictors measured in year t-1
+trans <- long %>%
+  arrange(DUPERSID, year) %>%
+  group_by(DUPERSID) %>%
+  mutate(high_lag   = lag(high), high5_lag = lag(high5),
+         lspend_lag = log1p(lag(TOTEXP)),
+         ncond_lag  = lag(ncond_c), age_lag = lag(AGE),
+         ins_lag    = lag(INSCOV), pov_lag = lag(POVCAT),
+         er_lag = lag(ERTOT), ip_lag = lag(IPDIS),
+         ob_lag = lag(OBTOTV), rx_lag = lag(RXTOT),
+         across(all_of(cvars), lag, .names = "{.col}_lag"),
+         ## Wooldridge (2005) terms: initial status and person means
+         high0 = first(high), high5_0 = first(high5),
+         ncond_mean = mean(ncond)) %>%
+  ungroup() %>%
+  filter(year > 2018) %>%
+  mutate(year_f    = factor(year),
+         age10     = (age_lag - 50) / 10,
+         sex       = factor(SEX, 1:2, c("Male", "Female")),
+         race_eth  = factor(RACETHX, 1:5, c("Hispanic", "NH White", "NH Black",
+                                            "NH Asian", "NH Other/Multiple")),
+         insurance = factor(ins_lag, 1:3, c("Any private", "Public only", "Uninsured")),
+         poverty   = factor(case_when(pov_lag <= 3 ~ "<200% FPL",
+                                      pov_lag == 4 ~ "200-399% FPL",
+                                      TRUE ~ "400%+ FPL"),
+                            c("400%+ FPL", "200-399% FPL", "<200% FPL")),
+         fairpoor  = as.integer(RTHLTH1 %in% 4:5),
+         id        = as.integer(factor(DUPERSID))) %>%
+  group_by(id) %>%
+  mutate(pub_mean    = mean(insurance == "Public only"),
+         unins_mean  = mean(insurance == "Uninsured"),
+         lowinc_mean = mean(poverty == "<200% FPL")) %>%
+  ungroup() %>%
+  arrange(id, year)
+
+## crude one-year transition probabilities
+p_stay  <- mean(trans$high[trans$high_lag == 1])
+p_enter <- mean(trans$high[trans$high_lag == 0])
+```
+
+```{r fit-gee, cache=TRUE, include=FALSE}
+## first-order Markov (transition) model, fit by GEE
+f_cov <- ~ age10 + sex + race_eth + insurance + poverty + ncond_lag + fairpoor + year_f
+gee_m <- geeglm(update(f_cov, high ~ high_lag + .), id = id, data = trans,
+                family = binomial, corstr = "exchangeable")
+## does persistence differ by number of chronic conditions?
+gee_int <- geeglm(update(f_cov, high ~ high_lag * ncond_lag + .), id = id, data = trans,
+                  family = binomial, corstr = "exchangeable")
+int_p <- anova(gee_int, gee_m)$`P(>|Chi|)`
+```
+
+```{r fit-re, cache=TRUE, include=FALSE}
+## state dependence vs unobserved heterogeneity
+pooled  <- glm(update(f_cov, high ~ high_lag + .), data = trans, family = binomial)
+re_naive <- glmmTMB(update(f_cov, high ~ high_lag + . + (1 | id)),
+                    data = trans, family = binomial)
+re_wool  <- glmmTMB(update(f_cov, high ~ high_lag + . + high0 + ncond_mean + (1 | id)),
+                    data = trans, family = binomial)
+re_woolx <- glmmTMB(update(f_cov, high ~ high_lag + . + high0 + ncond_mean +
+                             pub_mean + unins_mean + lowinc_mean + (1 | id)),
+                    data = trans, family = binomial)
+
+## sensitivity: top-5% definition
+gee_5  <- geeglm(update(f_cov, high5 ~ high5_lag + .), id = id, data = trans,
+                 family = binomial, corstr = "exchangeable")
+wool_5 <- glmmTMB(update(f_cov, high5 ~ high5_lag + . + high5_0 + ncond_mean + (1 | id)),
+                  data = trans, family = binomial)
+
+## sensitivity: survey-weighted marginal transition model
+des <- svydesign(ids = ~VARPSU, strata = ~VARSTR, weights = ~LONGWT,
+                 nest = TRUE, data = trans)
+sw_m <- svyglm(update(f_cov, high ~ high_lag + .), design = des, family = quasibinomial())
+```
+
+```{r fit-pred, cache=TRUE, include=FALSE}
+## temporal validation: train on 2018->2019 and 2019->2020, test on 2020->2021
+train <- filter(trans, year < 2021)
+test  <- filter(trans, year == 2021)
+
+p_forms <- list(
+  P1 = high ~ high_lag + lspend_lag,
+  P2 = high ~ high_lag + lspend_lag + age10 + sex + race_eth + insurance + poverty,
+  P3 = high ~ high_lag + lspend_lag + age10 + sex + race_eth + insurance + poverty +
+    HIBPDX_lag + CHDDX_lag + STRKDX_lag + EMPHDX_lag + CHOLDX_lag + ARTHDX_lag +
+    ASTHDX_lag + CANCER_lag + DIABDX_lag + fairpoor + er_lag + ip_lag + ob_lag + rx_lag)
+
+preds <- lapply(p_forms, function(f)
+  predict(glm(f, data = train, family = binomial), test, type = "response"))
+
+## gradient boosted trees on the P3 predictors; trees chosen by 5-fold CV
+set.seed(2026)
+gb <- gbm(p_forms$P3, data = train, distribution = "bernoulli", n.trees = 1500,
+          interaction.depth = 3, shrinkage = 0.01, bag.fraction = 0.7,
+          cv.folds = 5, n.cores = 1, verbose = FALSE)
+gb_trees <- gbm.perf(gb, method = "cv", plot.it = FALSE)
+preds$GBM <- predict(gb, test, n.trees = gb_trees, type = "response")
+
+## sensitivity: P3 trained on the pre-pandemic transition only (2018->2019)
+preds$P3_pre <- predict(glm(p_forms$P3, data = filter(train, year == 2019),
+                            family = binomial), test, type = "response")
+
+rocs <- lapply(preds, function(p) roc(test$high, p, quiet = TRUE))
+```
+
+```{r helpers, include=FALSE}
+## formatting helpers
+fmt_or <- function(b, se) sprintf("%.2f (%.2f, %.2f)", exp(b), exp(b - 1.96 * se), exp(b + 1.96 * se))
+fmt_p  <- function(p) format.pval(p, digits = 2, eps = 0.001)
+pct    <- function(x, d = 0) paste0(formatC(100 * x, format = "f", digits = d), "%")
+num    <- function(x) format(x, big.mark = ",")
+
+## GEE
+gee_cf <- coef(summary(gee_m))
+or_gee <- function(t) fmt_or(gee_cf[t, "Estimate"], gee_cf[t, "Std.err"])
+
+## lag odds ratio and random-intercept SD from each state-dependence model
+lag_or <- function(m, term = "high_lag") {
+  cf <- if (inherits(m, "glmmTMB")) summary(m)$coefficients$cond
+        else if (inherits(m, "geeglm")) {x <- coef(summary(m)); colnames(x)[2] <- "Std. Error"; x}
+        else coef(summary(m))
+  fmt_or(cf[term, "Estimate"], cf[term, "Std. Error"])
+}
+re_sd <- function(m) sprintf("%.2f", sqrt(VarCorr(m)$cond$id[1]))
+wool_cf <- summary(re_wool)$coefficients$cond
+
+## prediction metrics on the 2021 test year
+perf <- function(p, y = test$high) {
+  r   <- roc(y, p, quiet = TRUE); ci <- ci.auc(r)
+  top <- p >= quantile(p, 0.9)
+  cal <- coef(glm(y ~ qlogis(p), family = binomial))
+  c(AUC     = sprintf("%.3f (%.3f, %.3f)", ci[2], ci[1], ci[3]),
+    Capture = pct(mean(top[y == 1])),
+    Brier   = sprintf("%.3f", mean((p - y)^2)),
+    Slope   = sprintf("%.2f", cal[2]))
+}
+auc   <- sapply(rocs, function(r) as.numeric(auc(r)))
+p_31  <- roc.test(rocs$P3, rocs$P1)$p.value
+p_g3  <- roc.test(rocs$GBM, rocs$P3)$p.value
+```
+
+**Abstract**
+
+**Background.** A small share of people account for most healthcare spending, and payers and health systems try to identify them in advance. Whether high spending persists because high-cost years make later high-cost years more likely (state dependence) or because some people are persistently sick (heterogeneity) matters for how programs for them should be designed. **Methods.** Using the Medical Expenditure Panel Survey Panel 23 four-year longitudinal file, we followed `r num(n_adult)` adults from 2018 to 2021 and defined high-cost as the top 10% of spending in each year. We fit a first-order Markov transition model with generalized estimating equations (GEE), compared pooled, random-intercept, and Wooldridge initial-conditions models to separate state dependence from unobserved heterogeneity, and compared logistic regression and gradient boosted trees for predicting high-cost status one year ahead, training on 2018--2020 and testing on 2021. We also compared model performance across racial/ethnic and insurance groups. **Results.** Of adults in the top 10% in one year, `r pct(p_stay)` remained there the next year, compared with `r pct(p_enter, 1)` of other adults entering it (adjusted OR `r or_gee("high_lag")`). Chronic conditions were strongly associated with high-cost status (OR `r or_gee("ncond_lag3+")` for three or more versus none). After accounting for person-level heterogeneity and initial conditions, the odds ratio for prior high-cost status fell to `r lag_or(re_wool)`. Prior-year status and spending alone predicted 2021 high-cost status with an AUC of `r sprintf("%.2f", auc["P1"])`; adding demographics, conditions, and utilization raised this to `r sprintf("%.2f", auc["P3"])`, and gradient boosting gave no further gain (AUC `r sprintf("%.2f", auc["GBM"])`). The model performed similarly across racial and ethnic groups but rarely flagged uninsured adults with multiple chronic conditions. **Conclusions.** High healthcare spending is strongly persistent, but most of this persistence appears to reflect stable differences between people rather than an effect of past spending itself. Simple models using prior spending capture most of the predictable signal.
+
+**Keywords:** longitudinal data; transition models; state dependence; high-cost patients; risk prediction; Medical Expenditure Panel Survey
+
+# Introduction
+
+Healthcare spending in the United States is highly concentrated. In nationally representative data, the top 10% of spenders account for roughly two thirds of total expenditures, and about four in ten of them remain in the top decile the following year (Cohen, 2014). Insurers, accountable care organizations, and health systems therefore invest heavily in identifying future high-cost patients, typically to enroll them in care management programs. These programs rest on an implicit assumption that high spending persists. Evidence from a safety-net system suggests otherwise for many patients: fewer than a third of "super-utilizers" remained in that group a year later, implying that for most, the need was intense but temporary (Johnson et al., 2015).
+
+Two very different processes can produce persistence in a longitudinal binary outcome (Heckman, 1981). Under *state dependence*, being high-cost in one year itself raises the chance of being high-cost the next, for example because a hospitalization leads to follow-up care. Under *unobserved heterogeneity*, some people have a stable, high underlying risk because of chronic illness or other characteristics, and their repeated high-cost years simply reflect that risk. The distinction matters in practice: if persistence is mostly heterogeneity, past spending is a marker of underlying risk rather than a cause of future spending, so programs should aim at that underlying risk rather than at the high-cost episode itself, and a single high-cost year in an otherwise low-risk person is likely to be transient.
+
+Longitudinal data are needed to separate these explanations. Transition models, which condition the current response on past responses, were introduced in this course as a third approach to longitudinal data alongside marginal and random-effects models (Diggle et al., 2002), but were not developed in depth. In this paper we apply transition models to the Medical Expenditure Panel Survey (MEPS) Panel 23 four-year longitudinal file, which followed a nationally representative sample of adults from 2018 through 2021. Our aims were to (1) estimate how strongly high-cost status persists from year to year and which characteristics are associated with entering and remaining in the high-cost group, (2) assess how much of this persistence reflects state dependence rather than unobserved heterogeneity, (3) evaluate how well high-cost status can be predicted one year ahead, comparing logistic regression with a machine learning method, and (4) assess whether model performance differed across racial/ethnic and insurance groups.
+
+# Methods
+
+## Data source and study population
+
+We used the MEPS Panel 23 four-year longitudinal file (HC-236; Agency for Healthcare Research and Quality, 2023), which follows a nationally representative sample of the U.S. civilian noninstitutionalized population across nine interview rounds from 2018 through 2021. Of the `r num(n_all)` persons in the file, `r num(n_9rds)` participated in all nine rounds. We restricted the analysis to the `r num(n_adult)` of these who were 18 or older in 2018, giving `r num(nrow(long))` person-years and `r num(nrow(trans))` year-to-year transitions (2018 to 2019, 2019 to 2020, and 2020 to 2021).
+
+## Outcome
+
+The outcome was high-cost status, defined as total annual healthcare expenditure (TOTEXP, payments from all sources for all medical events in the year) at or above the 90th percentile of the analytic sample in that year. Defining the threshold within each year removes overall spending trends, including the 2020 pandemic dip, from the outcome. The thresholds were \$`r num(round(thr$thr10[1]))` in 2018, \$`r num(round(thr$thr10[2]))` in 2019, \$`r num(round(thr$thr10[3]))` in 2020, and \$`r num(round(thr$thr10[4]))` in 2021. In a sensitivity analysis we used the 95th percentile instead.
+
+## Predictors
+
+Except for baseline self-rated health, all predictors were measured in the year before the outcome year, so that each model predicts next year's status from information available at the end of the current year. Predictors were prior-year high-cost status; age (per 10 years, centered at 50); sex; race/ethnicity; insurance type (any private coverage during the year, public coverage only, or uninsured for the full year); family income relative to the federal poverty level (FPL); the number of nine chronic conditions ever diagnosed (hypertension, coronary heart disease, stroke, emphysema, high cholesterol, arthritis, asthma, cancer, and diabetes; categorized as 0, 1, 2, or 3 or more); fair or poor self-rated health at the first interview; and calendar year. For prediction we also used the log of prior-year spending, each condition separately, and prior-year counts of emergency department visits, inpatient discharges, office-based visits, and prescription fills. Condition responses of "don't know" or similar (`r n_unknown` of `r num(nrow(long) * length(cvars))` person-year responses) were treated as not reported.
+
+## Statistical analysis
+
+**Transition model.** Let $Y_{ij}$ indicate that person $i$ was high-cost in year $j$. We fit a first-order Markov transition model
+$$\text{logit}\,P(Y_{ij} = 1 \mid Y_{i,j-1}, \mathbf{x}_{i,j-1}) = \alpha Y_{i,j-1} + \mathbf{x}_{i,j-1}^\top\boldsymbol{\beta},$$
+where $\exp(\alpha)$ is the odds ratio of being high-cost for someone who was high-cost the previous year, relative to someone who was not, with the same covariates. Because the same person contributes up to three transitions, we estimated the model with GEE using an exchangeable working correlation and robust standard errors (geepack package; Halekoh et al., 2006). To test whether persistence differed by chronic disease burden, we added interactions between prior status and the number of conditions and tested them jointly with a Wald test.
+
+**State dependence versus heterogeneity.** The transition model's $\alpha$ captures both true state dependence and stable person-level risk. To separate them, we added a person-level random intercept $b_i \sim N(0, \sigma_b^2)$ to the linear predictor. A random-intercept model is biased if the first observed status is treated as fixed, because a person's 2018 status is itself driven by $b_i$ (the initial conditions problem). Following Wooldridge (2005), we modeled $b_i$ as depending on the initial (2018) high-cost status and the person-level mean number of chronic conditions, so that $\alpha$ is estimated conditional on both. We compared $\alpha$ across a pooled logistic model (no heterogeneity), a random-intercept model ignoring initial conditions, the Wooldridge model, and an extended Wooldridge model that also included person-level means of insurance type and low income. Random-effects models were fit by maximum likelihood with the glmmTMB package (Brooks et al., 2017).
+
+**Prediction.** To mimic how a payer would use such a model, we trained models on the 2018 to 2019 and 2019 to 2020 transitions and evaluated them on the held-out 2020 to 2021 transition. We compared three nested logistic models: (P1) prior-year high-cost status and log spending; (P2) adding demographics, insurance, and income; and (P3) adding the nine conditions, self-rated health, and prior-year utilization. We also fit gradient boosted trees (Friedman, 2001) on the P3 predictors with the gbm package, using trees of depth 3, a learning rate of 0.01, and a number of trees (`r gb_trees`) chosen by five-fold cross-validation. Performance was summarized by the area under the ROC curve (AUC) with DeLong confidence intervals and tests (pROC package; DeLong et al., 1988; Robin et al., 2011), the share of 2021 high-cost adults captured among the 10% with the highest predicted risk (which, because 10% of adults are high-cost by definition, equals the positive predictive value in that group), the Brier score, and the calibration slope.
+
+**Subgroup performance.** Because the outcome is defined by spending rather than health need, a model trained on it may under-identify groups that receive less care for the same level of illness (Obermeyer et al., 2019). We therefore evaluated the P3 model on the 2021 test year separately by race/ethnicity and insurance type, using a single flagging threshold (the overall top 10% of predicted risk). For each group we report the ratio of observed to predicted high-cost prevalence (calibration-in-the-large), the AUC, the share of high-cost adults flagged (sensitivity), and, as a measure of flagging relative to need, the share flagged among adults with three or more chronic conditions.
+
+**Sensitivity analyses.** We repeated the transition and Wooldridge models with the 95th-percentile definition; refit the transition model as a survey-weighted marginal model using the four-year longitudinal weight (LONGWT) and the MEPS variance strata and primary sampling units, with design-based standard errors (survey package; Lumley, 2004); and retrained the P3 prediction model on the pre-pandemic 2018 to 2019 transition only.
+
+# Results
+
+## Sample characteristics and persistence
+
+```{r table1}
+## baseline (2018) characteristics by number of years high-cost
+grp <- yrs_high %>%
+  mutate(group = factor(case_when(k == 0 ~ "Never", k == 1 ~ "1 year", TRUE ~ "2-4 years"),
+                        c("Never", "1 year", "2-4 years")))
+base <- long %>% filter(year == 2018) %>% left_join(grp, by = "DUPERSID")
+
+summ <- function(d) {
+  c(N = num(nrow(d)),
+    `Age, median (IQR)` = sprintf("%.0f (%.0f, %.0f)", median(d$AGE),
+                                  quantile(d$AGE, 0.25), quantile(d$AGE, 0.75)),
+    Female = pct(mean(d$SEX == 2)),
+    `NH White` = pct(mean(d$RACETHX == 2)),
+    `Public coverage only` = pct(mean(d$INSCOV == 2)),
+    `Uninsured` = pct(mean(d$INSCOV == 3)),
+    `Income <200% FPL` = pct(mean(d$POVCAT <= 3)),
+    `Fair or poor health` = pct(mean(d$RTHLTH1 %in% 4:5)),
+    `0 chronic conditions` = pct(mean(d$ncond == 0)),
+    `3+ chronic conditions` = pct(mean(d$ncond >= 3)),
+    Diabetes = pct(mean(d$DIABDX)),
+    Cancer = pct(mean(d$CANCER)),
+    `Coronary heart disease` = pct(mean(d$CHDDX)),
+    `2018 spending, median` = paste0("$", num(round(median(d$TOTEXP)))))
+}
+tab1 <- cbind(Overall = summ(base),
+              sapply(levels(grp$group), function(g) summ(filter(base, group == g))))
+
+kable(tab1, format = "latex", booktabs = TRUE, longtable = FALSE, linesep = "",
+      align = "cccc",
+      caption = "Baseline (2018) characteristics of the analytic sample by number of years in the top decile of spending, 2018 to 2021.") %>%
+  add_header_above(c(" " = 2, "Years high-cost" = 3)) %>%
+  kable_styling(font_size = 9)
+```
+
+Spending was highly concentrated: the top 10% of adults accounted for `r pct(min(top_share))` to `r pct(max(top_share))` of total spending in each year. Over the four years, `r num(n_ever)` adults (`r pct(n_ever / n_adult)`) were high-cost at least once, but most of them (`r num(n_once)`) only once; `r n_all4` were high-cost in all four years. Compared with adults who were never high-cost, those with two or more high-cost years were older, more likely to report fair or poor health, and far more likely to have three or more chronic conditions (Table 1). Uninsured adults were rarely high-cost.
+
+Of adults in the top 10% in one year, `r pct(p_stay)` remained there the following year, compared with `r pct(p_enter, 1)` of other adults who entered it. Figure 1 shows that both persistence and entry rose steeply with the number of chronic conditions.
+
+```{r fig1, fig.width=6.5, fig.height=2.6, fig.cap="One-year transition probabilities into the top 10\\% of spending, by prior-year high-cost status and number of chronic conditions. Bars show the proportion high-cost in year $t$ among adults who were (dark) or were not (light) high-cost in year $t-1$, pooled over 2018--2021."}
+fig1 <- trans %>%
+  mutate(prior = factor(high_lag, 1:0, c("High-cost in prior year", "Not high-cost in prior year"))) %>%
+  group_by(ncond_lag, prior) %>%
+  summarise(p = mean(high), n = n(), .groups = "drop") %>%
+  mutate(lo = pmax(p - 1.96 * sqrt(p * (1 - p) / n), 0), hi = p + 1.96 * sqrt(p * (1 - p) / n))
+
+ggplot(fig1, aes(ncond_lag, p, fill = prior)) +
+  geom_col(position = position_dodge(0.8), width = 0.75) +
+  geom_errorbar(aes(ymin = lo, ymax = hi), position = position_dodge(0.8), width = 0.2) +
+  scale_fill_manual(values = c("#1b6ca8", "#a9c9e2")) +
+  scale_y_continuous(labels = function(x) paste0(100 * x, "%")) +
+  labs(x = "Number of chronic conditions in prior year", y = "High-cost in year t", fill = NULL) +
+  theme_bw(base_size = 10) +
+  theme(legend.position = "bottom", panel.grid.minor = element_blank())
+```
+
+## Transition model
+
+```{r table2}
+## Table 2: GEE Markov transition model
+terms <- rownames(gee_cf)[-1]
+labs2 <- c("High-cost in prior year", "Age, per 10 years", "Female (vs male)",
+           "NH White (vs Hispanic)", "NH Black (vs Hispanic)", "NH Asian (vs Hispanic)",
+           "NH Other/Multiple (vs Hispanic)", "Public only (vs any private)",
+           "Uninsured (vs any private)", "200-399% FPL (vs 400%+)", "<200% FPL (vs 400%+)",
+           "1 condition (vs 0)", "2 conditions (vs 0)", "3+ conditions (vs 0)",
+           "Fair or poor health at baseline", "2020 (vs 2019)", "2021 (vs 2019)")
+stopifnot(length(terms) == length(labs2))
+tab2 <- data.frame(Covariate = labs2,
+                   `OR (95% CI)` = sapply(terms, or_gee),
+                   p = sapply(gee_cf[terms, "Pr(>|W|)"], fmt_p),
+                   check.names = FALSE, row.names = NULL)
+
+kable(tab2, format = "latex", booktabs = TRUE, longtable = FALSE, linesep = "", align = "lcc",
+      caption = "First-order Markov transition model for being high-cost (top decile of spending) in year t, fit by GEE. All covariates except baseline self-rated health are measured in year t-1.") %>%
+  kable_styling(font_size = 9) %>%
+  pack_rows("Prior status", 1, 1) %>%
+  pack_rows("Demographics", 2, 7) %>%
+  pack_rows("Insurance and income", 8, 11) %>%
+  pack_rows("Health", 12, 15) %>%
+  pack_rows("Year", 16, 17)
+```
+
+After adjustment, being high-cost in the prior year was associated with more than six-fold higher odds of being high-cost the next year (OR `r or_gee("high_lag")`; Table 2). Chronic disease burden showed a clear gradient: compared with adults with no conditions, the odds were higher for one (OR `r or_gee("ncond_lag1")`), two (OR `r or_gee("ncond_lag2")`), and three or more conditions (OR `r or_gee("ncond_lag3+")`), and fair or poor baseline health was independently associated with higher odds (OR `r or_gee("fairpoor")`). Each additional 10 years of age was associated with modestly higher odds (OR `r or_gee("age10")`). Uninsured adults had much lower odds of being high-cost (OR `r or_gee("insuranceUninsured")`), while public-only coverage and income were not associated with high-cost status after adjustment. Neither 2020 nor 2021 differed from 2019, consistent with the year-specific threshold removing the overall pandemic dip. The joint test of interactions between prior status and the number of conditions gave p = `r fmt_p(int_p)`, providing `r if (int_p < 0.05) "modest" else "little"` evidence that persistence, on the odds ratio scale, differed by chronic disease burden beyond the main effects of each.
+
+## State dependence versus heterogeneity
+
+```{r table3}
+## Table 3: prior-status odds ratio across models
+tab3 <- data.frame(
+  Model = c("Pooled logistic (no heterogeneity)",
+            "Random intercept, initial conditions ignored",
+            "Random intercept, Wooldridge initial conditions",
+            "Wooldridge, extended person means",
+            "Sensitivity: top 5%, GEE transition model",
+            "Sensitivity: top 5%, Wooldridge",
+            "Sensitivity: survey-weighted transition model"),
+  `OR for prior high-cost (95% CI)` = c(lag_or(pooled), lag_or(re_naive), lag_or(re_wool),
+                                        lag_or(re_woolx), lag_or(gee_5, "high5_lag"),
+                                        lag_or(wool_5, "high5_lag"), lag_or(sw_m)),
+  `Random-intercept SD` = c("--", re_sd(re_naive), re_sd(re_wool), re_sd(re_woolx),
+                            "--", re_sd(wool_5), "--"),
+  check.names = FALSE)
+
+kable(tab3, format = "latex", booktabs = TRUE, longtable = FALSE, linesep = "", align = "lcc",
+            caption = "Odds ratio for being high-cost in year t given high-cost in year t-1 under models that do and do not account for stable person-level heterogeneity. All models adjust for the covariates in Table 2; random-intercept SDs are on the logit scale.") %>%
+  kable_styling(latex_options = c("scale_down"), font_size = 9)
+```
+
+Table 3 compares the odds ratio for prior high-cost status across models. The pooled logistic model reproduced the GEE estimate (OR `r lag_or(pooled)`). Adding a random intercept without addressing initial conditions changed nothing: the estimated random-intercept variance collapsed to zero (SD `r re_sd(re_naive)`), likely because, with only three transitions per person, the lagged outcome absorbed the between-person differences. Once the initial 2018 status and person-level mean chronic disease burden were included, the random-intercept SD rose to `r re_sd(re_wool)` on the logit scale and the odds ratio for prior status fell to `r lag_or(re_wool)`. The initial 2018 status was itself a strong predictor (OR `r fmt_or(wool_cf["high0", 1], wool_cf["high0", 2])`), as was the person-level mean number of conditions (OR `r fmt_or(wool_cf["ncond_mean", 1], wool_cf["ncond_mean", 2])` per condition). Adding person-level means of insurance and income left the estimate unchanged (OR `r lag_or(re_woolx)`).
+
+The sensitivity analyses confirmed strong crude persistence: with the stricter 95th-percentile definition the GEE odds ratio was `r lag_or(gee_5, "high5_lag")`, and the survey-weighted estimate for the main definition was `r lag_or(sw_m)`. However, the Wooldridge estimate under the 95th-percentile definition fell below one (OR `r lag_or(wool_5, "high5_lag")`), with an implausibly large random-intercept SD (`r re_sd(wool_5)`), indicating that the size of the state-dependence estimate is sensitive to the outcome definition.
+
+## Predicting high-cost status one year ahead
+
+```{r table4}
+## Table 4: prediction performance on the held-out 2020 -> 2021 transition
+tab4 <- t(sapply(preds[c("P1", "P2", "P3", "GBM", "P3_pre")], perf))
+rownames(tab4) <- c("P1: prior status and spending",
+                    "P2: + demographics, insurance, income",
+                    "P3: + conditions, health, utilization",
+                    "Gradient boosted trees (P3 predictors)",
+                    "P3 trained on 2018 to 2019 only")
+colnames(tab4) <- c("AUC (95% CI)", "Captured in top 10%", "Brier score", "Calibration slope")
+
+kable(tab4, format = "latex", booktabs = TRUE, longtable = FALSE, linesep = "", align = "cccc",
+          caption = paste0("Performance for predicting 2021 high-cost status (n = ",
+                       num(nrow(test)), " adults, ", sum(test$high),
+                       " high-cost). Models were trained on the 2018 to 2019 and 2019 to 2020 transitions unless noted. Captured: share of 2021 high-cost adults among the decile with the highest predicted risk; because one tenth of adults are high-cost by definition, this also equals the positive predictive value in that group.")) %>%
+  kable_styling(latex_options = c("scale_down"), font_size = 9)
+```
+
+```{r fig2, fig.width=4, fig.height=3, fig.cap="ROC curves for predicting 2021 high-cost status on the held-out test year."}
+roc_df <- bind_rows(lapply(c("P1", "P2", "P3", "GBM"), function(k)
+  data.frame(model = k, fpr = 1 - rocs[[k]]$specificities, tpr = rocs[[k]]$sensitivities))) %>%
+  mutate(model = factor(model, c("P1", "P2", "P3", "GBM"),
+                        c("P1: prior status, spending", "P2: + demographics",
+                          "P3: + conditions, utilization", "Boosted trees"))) %>%
+  arrange(model, fpr, tpr)
+
+ggplot(roc_df, aes(fpr, tpr, colour = model)) +
+  geom_abline(linetype = "dashed", colour = "grey60") +
+  geom_step(linewidth = 0.6) +
+  scale_colour_manual(values = c("#6b6b6b", "#a9c9e2", "#1b6ca8", "#d4782f")) +
+  labs(x = "False positive rate", y = "True positive rate", colour = NULL) +
+  coord_equal() +
+  theme_bw(base_size = 9) +
+  theme(legend.position = c(0.64, 0.22), legend.background = element_blank(),
+        panel.grid.minor = element_blank())
+```
+
+Prior-year high-cost status and spending alone discriminated well between adults who were and were not high-cost in 2021 (AUC `r sprintf("%.3f", auc["P1"])`; Table 4). Adding demographics, insurance, and income did not improve discrimination (AUC `r sprintf("%.3f", auc["P2"])`). Adding chronic conditions, self-rated health, and utilization gave a small but statistically significant improvement over P1 (AUC `r sprintf("%.3f", auc["P3"])`; DeLong p = `r fmt_p(p_31)`). Gradient boosted trees using the same predictors performed similarly to the logistic P3 model (AUC `r sprintf("%.3f", auc["GBM"])`; p = `r fmt_p(p_g3)` versus P3), and the ROC curves largely overlapped (Figure 2). In every model, the 10% of adults with the highest predicted risk contained a little under half of the adults who were high-cost in 2021 (`r pct(mean((preds$P1 >= quantile(preds$P1, 0.9))[test$high == 1]))` to `r pct(mean((preds$GBM >= quantile(preds$GBM, 0.9))[test$high == 1]))`). Calibration slopes were close to one, and training only on the pre-pandemic transition gave similar performance (AUC `r sprintf("%.3f", auc["P3_pre"])`).
+
+## Model performance across subgroups
+
+```{r fairness}
+## Table 5: P3 performance by race/ethnicity and insurance on the 2021 test year
+thr_p3 <- quantile(preds$P3, 0.9)
+te <- test %>%
+  mutate(p = preds$P3, flag = p >= thr_p3,
+         race4 = factor(ifelse(race_eth %in% c("NH Asian", "NH Other/Multiple"),
+                               "NH Asian/Other", as.character(race_eth)),
+                        c("Hispanic", "NH White", "NH Black", "NH Asian/Other")))
+
+sub_perf <- function(d) {
+  need <- d$ncond >= 3
+  c(N = num(nrow(d)),
+    `High-cost` = pct(mean(d$high), 1),
+    `Observed/predicted` = sprintf("%.2f", mean(d$high) / mean(d$p)),
+    AUC = sprintf("%.2f", as.numeric(auc(roc(d$high, d$p, quiet = TRUE)))),
+    `High-cost flagged` = paste0(pct(mean(d$flag[d$high == 1])), " (", sum(d$high), ")"),
+    `Flagged if 3+ conditions` = paste0(pct(mean(d$flag[need])), " (", sum(need), ")"))
+}
+fair_race <- t(sapply(levels(te$race4), function(g) sub_perf(filter(te, race4 == g))))
+fair_ins  <- t(sapply(levels(te$insurance), function(g) sub_perf(filter(te, insurance == g))))
+tab5 <- rbind(fair_race, fair_ins)
+
+## numbers used in the text
+fl3 <- function(v, g) mean(te$flag[te[[v]] == g & te$ncond >= 3])
+sens <- function(v, g) mean(te$flag[te[[v]] == g & te$high == 1])
+n_un_need <- sum(te$insurance == "Uninsured" & te$ncond >= 3)
+n_un_high <- sum(te$insurance == "Uninsured" & te$high == 1)
+
+kable(tab5, format = "latex", booktabs = TRUE, longtable = FALSE, linesep = "", align = "cccccc",
+      caption = "Performance of the P3 model for predicting 2021 high-cost status, by race/ethnicity and insurance type. Flagged: in the overall top decile of predicted risk. Numbers in parentheses are the group sizes behind each percentage.") %>%
+  kable_styling(latex_options = c("scale_down"), font_size = 9) %>%
+  pack_rows("Race/ethnicity", 1, 4) %>%
+  pack_rows("Insurance (prior year)", 5, 7)
+```
+
+The model was reasonably well calibrated and discriminated similarly across racial and ethnic groups (Table 5), with observed-to-predicted ratios between `r sprintf("%.2f", min(as.numeric(fair_race[, 3])))` and `r sprintf("%.2f", max(as.numeric(fair_race[, 3])))`. Among adults with three or more chronic conditions, a similar share of Black (`r pct(fl3("race4", "NH Black"))`) and White adults (`r pct(fl3("race4", "NH White"))`) was flagged. Differences by insurance were larger. The model flagged `r pct(sens("insurance", "Public only"))` of high-cost adults with public-only coverage but only `r pct(sens("insurance", "Any private"))` of those with private coverage, and it flagged only `r pct(fl3("insurance", "Uninsured"))` of uninsured adults with three or more chronic conditions, compared with `r pct(fl3("insurance", "Public only"))` of comparable adults with public-only coverage, although the uninsured group was small (`r n_un_need` adults with three or more conditions and `r n_un_high` high-cost adults).
+
+# Discussion
+
+In this four-year panel of U.S. adults, high healthcare spending was strongly persistent: adults in the top 10% of spending in one year had a `r pct(p_stay)` chance of remaining there the next year, roughly seven times the rate at which other adults entered it. This persistence is close to that reported in earlier MEPS panels (Cohen, 2014). Apart from prior status, chronic disease burden was the strongest correlate of being high-cost, and crude persistence was highest among adults with several chronic conditions (Figure 1). At the same time, most adults who were ever high-cost were high-cost in only one of the four years, consistent with the finding that intense healthcare use is often temporary (Johnson et al., 2015).
+
+The comparison of models in Table 3 suggests that the persistence of high spending reflects mainly who people are rather than an effect of past spending itself. Once a person-level random intercept was allowed to depend on initial status and chronic disease burden, the odds ratio for prior high-cost status fell from more than six to about one, and the between-person variation became large. In other words, a high-cost year mainly signals that a person belongs to a persistently high-risk group, and once that underlying risk is known, last year's status adds little. This has a direct implication for care management. Prior spending remains a useful way to find high-risk people, as the prediction results show, but because it acts as a marker rather than a cause, interventions that only respond to a high-cost episode are unlikely to prevent the next one; programs are more likely to succeed by addressing the underlying chronic disease burden, and one high-cost year in an otherwise low-risk person is often a one-time event. The analysis also illustrates a point from the course's comparison of conditional models. The transition model and the random-effects model condition on different things, and the coefficient on the lagged outcome changes meaning, and size, depending on whether between-person heterogeneity is modeled.
+
+These state-dependence estimates should be interpreted cautiously. Simulation studies show that the Wooldridge approach performs well in panels of moderate length but can be unreliable in short panels of fewer than about five periods (Akay, 2012), and our panel has only four. The sensitivity of the corrected estimate to the outcome definition, falling below one for the top 5%, is consistent with that fragility, and it may also reflect regression to the mean for the most extreme spending, which is often driven by a single acute event. We therefore interpret the results as showing that unobserved heterogeneity accounts for most of the crude persistence, not as a precise estimate of state dependence.
+
+For prediction, a model using only prior-year status and spending captured most of the available signal, and a richer model added only a small improvement in discrimination. Gradient boosted trees did not outperform logistic regression with the same predictors. This agrees with the transition and random-effects results: if high cost mostly reflects stable risk, prior spending is already a good summary of that risk, and flexible models have little additional structure to find in a small set of survey predictors. Even the best model identified fewer than half of next year's high-cost adults within its top-risk decile, which limits how precisely any program can target care management based on these data alone.
+
+Because the outcome is defined by cost, the model learns who will spend, not who is sick. Obermeyer et al. (2019) showed that this choice of label led a widely used commercial algorithm to underestimate the needs of Black patients. In our data we did not find a comparable racial disparity: calibration and flagging rates among adults with heavy chronic disease burden were similar for Black and White adults. The cost label did, however, translate into large differences by insurance. Uninsured adults with several chronic conditions were rarely flagged, likely because they spend little regardless of need, and privately insured high-cost adults were flagged less often than publicly insured ones. A program that used such a model to allocate care management would therefore largely miss uninsured adults with substantial health needs. Using a need-based label, such as chronic disease burden or avoidable hospitalizations, would be a natural way to reduce this gap.
+
+This study has several limitations. First, spending and utilization in MEPS are self-reported and supplemented by provider data, and MEPS shifted mostly to telephone interviews in 2020, which may have affected reporting; because the threshold is defined within each year, this mainly affects who crosses it rather than overall levels. Second, the sample was restricted to adults who completed all nine rounds, which may exclude people who were sicker or died, the group most likely to be persistently high-cost. Third, the chronic conditions are a limited set of ever-diagnosed conditions and do not capture severity, mental health, or newly diagnosed acute illness, which would likely improve prediction. Fourth, the main models were unweighted and describe the analytic sample; the survey-weighted transition model gave a similar estimate, but the random-effects and prediction models were not weighted. Finally, as discussed above, the panel is short for dynamic random-effects models, and an approach better suited to short panels, such as Heckman's reduced-form approximation, would be a useful extension.
+
+In summary, high healthcare spending is strongly persistent from year to year, but most of this persistence appears to reflect stable differences in underlying risk, especially chronic disease burden, rather than an effect of having been high-cost. For identifying future high-cost adults, simple models based on prior spending perform nearly as well as richer or more flexible ones. However, because such models predict spending rather than need, they can overlook high-need adults who use little care, such as the uninsured. Transition models, extended with random effects and an initial-conditions correction, provide a natural longitudinal framework for distinguishing these explanations.
+
+# References
+
+Agency for Healthcare Research and Quality. MEPS HC-236: Panel 23 Four-Year Longitudinal Data File. Rockville, MD: AHRQ; 2023.
+
+Akay A. Finite-sample comparison of alternative methods for estimating dynamic panel data models. *Journal of Applied Econometrics*. 2012;27(7):1189–1204. doi:10.1002/jae.1254
+
+Brooks ME, Kristensen K, van Benthem KJ, et al. glmmTMB balances speed and flexibility among packages for zero-inflated generalized linear mixed modeling. *The R Journal*. 2017;9(2):378–400.
+
+Cohen SB. The concentration and persistence in the level of health expenditures over time: estimates for the U.S. population, 2011–2012. Statistical Brief #449. Rockville, MD: Agency for Healthcare Research and Quality; 2014.
+
+DeLong ER, DeLong DM, Clarke-Pearson DL. Comparing the areas under two or more correlated receiver operating characteristic curves: a nonparametric approach. *Biometrics*. 1988;44(3):837–845.
+
+Diggle PJ, Heagerty P, Liang KY, Zeger SL. *Analysis of Longitudinal Data*. 2nd ed. Oxford: Oxford University Press; 2002.
+
+Friedman JH. Greedy function approximation: a gradient boosting machine. *Annals of Statistics*. 2001;29(5):1189–1232.
+
+Halekoh U, Højsgaard S, Yan J. The R package geepack for generalized estimating equations. *Journal of Statistical Software*. 2006;15(2):1–11.
+
+Heckman JJ. Heterogeneity and state dependence. In: Rosen S, ed. *Studies in Labor Markets*. Chicago: University of Chicago Press; 1981:91–140.
+
+Johnson TL, Rinehart DJ, Durfee J, et al. For many patients who use large amounts of health care services, the need is intense yet temporary. *Health Affairs*. 2015;34(8):1312–1319. doi:10.1377/hlthaff.2014.1186
+
+Lumley T. Analysis of complex survey samples. *Journal of Statistical Software*. 2004;9(8):1–19.
+
+Obermeyer Z, Powers B, Vogeli C, Mullainathan S. Dissecting racial bias in an algorithm used to manage the health of populations. *Science*. 2019;366(6464):447–453. doi:10.1126/science.aax2342
+
+Robin X, Turck N, Hainard A, et al. pROC: an open-source package for R and S+ to analyze and compare ROC curves. *BMC Bioinformatics*. 2011;12:77.
+
+Wooldridge JM. Simple solutions to the initial conditions problem in dynamic, nonlinear panel data models with unobserved heterogeneity. *Journal of Applied Econometrics*. 2005;20(1):39–54.
