@@ -129,6 +129,31 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding-block:20px;color
   .nav{gap:12px 18px;padding-block:8px}
 }
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+/* interactive project charts */
+.viz{border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin:22px 0;background:var(--surface)}
+.viz h3{margin:0;font-size:1.1rem}
+.viz-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.viz-note{color:var(--muted);font-size:.92rem;margin:8px 0 10px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{font:inherit;font-size:.86rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:3px 10px;border-radius:4px;cursor:pointer}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.km-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.km-panel h4{margin:0 0 2px;font-size:.95rem}
+.km-panel .read{font-family:var(--mono);font-size:.82rem;color:var(--muted);min-height:1.3em}
+.viz svg{width:100%;height:auto;display:block;overflow:visible}
+.viz svg text{fill:var(--muted);font-size:11px;font-family:var(--sans)}
+.viz .ax{stroke:var(--rule);stroke-width:1}
+.viz .gridl{stroke:var(--line);stroke-width:1}
+.slider{display:flex;align-items:center;gap:10px;margin:10px 0 4px;font-size:.92rem}
+.slider input{flex:1;max-width:420px;accent-color:var(--accent)}
+.slider output{font-family:var(--mono);min-width:3.5em}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.88rem;align-items:center}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+.legend .muted{color:var(--muted)}
+.mini{border-collapse:collapse;width:100%;font-size:.9rem;margin-top:12px}
+.mini th,.mini td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left}
+.mini th{color:var(--muted);font-weight:600}
+.tip{position:fixed;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:4px 8px;font-size:.82rem;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;z-index:20}
 </style>
 <style>html{-webkit-text-size-adjust:100%}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 </head>
@@ -182,6 +207,18 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding-block:20px;color
   <h2>Selected work</h2>
   <div class="cards">
     <div class="card">
+      <span class="tag">Longitudinal data · Risk prediction</span>
+      <h3>Who stays high-cost?</h3>
+      <p>Transition and random-effects models on 4,943 MEPS adults show that persistent high healthcare spending mostly reflects stable risk, not last year's bill. Includes interactive model comparisons.</p>
+      <a class="more" href="#meps-high-cost">Read more →</a>
+    </div>
+    <div class="card">
+      <span class="tag">Survival analysis · Causal ML · LLMs</span>
+      <h3>Who benefits from HIV combination therapy?</h3>
+      <p>A reanalysis of the ACTG 175 trial (1,578 patients) that pits a causal survival forest against an LLM reading each patient's chart. Includes interactive survival curves.</p>
+      <a class="more" href="#actg175-survival">Read more →</a>
+    </div>
+    <div class="card">
       <span class="tag">Demography · Interactive tool</span>
       <h3>South Korea population simulator</h3>
       <p>A cohort-component projection of South Korea's population up to 100 years ahead, with adjustable fertility, migration, and wage assumptions and a taxable wage base model.</p>
@@ -207,6 +244,8 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding-block:20px;color
   <div class="proj">
     <aside class="toc">
       <h4>Projects</h4>
+      <a href="#meps-high-cost">High-Cost Persistence</a>
+      <a href="#actg175-survival">HIV Therapy Benefit</a>
       <a href="#korea-simulator">Korea Population</a>
       <a href="#covid-severity">COVID-19 Severity</a>
       <a href="#breast-cancer-pfs">Breast Cancer PFS</a>
@@ -216,6 +255,113 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding-block:20px;color
     <div>
       <h1>Projects</h1>
       <p class="lead">Selected research, course, and personal projects, with code and reports.</p>
+
+      <article id="meps-high-cost">
+        <h2>Who Stays High-Cost?</h2>
+        <p class="meta"><b>Columbia University · Analysis of Longitudinal Data (P8157) final project</b> · Fall 2026 · Individual project · R, geepack, glmmTMB, survey, pROC, gbm</p>
+        <p>A small share of people account for most U.S. healthcare spending, and insurers try to find them a year in advance. This project asks why high spending persists. Either a high-cost year itself makes the next one more likely (state dependence), or some people simply carry a stable, high underlying risk (unobserved heterogeneity). The answer changes how care-management programs should choose whom to enroll.</p>
+        <p>I followed 4,943 adults in the Medical Expenditure Panel Survey's Panel 23 four-year longitudinal file from 2018 to 2021 (14,829 year-to-year transitions), defining high-cost as the top 10% of spending in each year. I fit a first-order Markov transition model with GEE, then separated state dependence from heterogeneity by comparing pooled, random-intercept, and Wooldridge initial-conditions models. For prediction, I trained nested logistic models and gradient boosted trees on 2018–2020 and tested them on 2021. Finally, I checked whether the model served racial/ethnic and insurance groups equally, following Obermeyer et al. (2019). Sensitivity analyses used a top-5% definition, survey weights, and pre-pandemic training data.</p>
+        <div class="stats">
+          <div class="stat"><b>43%</b><span>Of high-cost adults stayed high-cost the next year, vs. 6.3% of others entering</span></div>
+          <div class="stat"><b>6.50 → 0.99</b><span>Odds ratio for prior high-cost status, before and after modeling stable person-level risk</span></div>
+          <div class="stat"><b>0.84</b><span>AUC for predicting 2021 high-cost status (boosted trees and logistic tied)</span></div>
+        </div>
+
+        <div class="viz" id="sd-viz">
+          <div class="viz-head">
+            <h3>Is it the past year, or the person?</h3>
+            <div class="seg" id="sd-seg">
+              <button type="button" data-k="main" class="on">Main models</button>
+              <button type="button" data-k="sens">Sensitivity analyses</button>
+            </div>
+          </div>
+          <p class="viz-note">Odds ratio for being high-cost given high-cost the year before, with 95% CI (log scale). Hover a row for details.</p>
+          <div id="sd-chart"></div>
+          <p class="viz-note" id="sd-read">&nbsp;</p>
+        </div>
+
+        <h3>What I found</h3>
+        <p>Being high-cost one year carried 6.5 times the odds of being high-cost the next (adjusted OR 6.50, 95% CI 5.53–7.63), and three or more chronic conditions tripled the odds (OR 3.11). But once a person-level random intercept was tied to initial status and chronic disease burden, the odds ratio fell to 0.99 (0.73–1.35). Persistence mostly reflects who people are, not a carry-over effect of last year's spending. Because the panel has only four waves, I treat this as evidence that heterogeneity dominates, not as a precise estimate. The top-5% sensitivity analysis showed how fragile the corrected estimate can be.</p>
+
+        <div class="viz" id="pr-viz">
+          <div class="viz-head">
+            <h3>Predicting 2021 from 2018–2020</h3>
+            <div class="seg" id="pr-seg">
+              <button type="button" data-m="auc" class="on">AUC</button>
+              <button type="button" data-m="cap">Captured in top 10%</button>
+              <button type="button" data-m="brier">Brier score</button>
+            </div>
+          </div>
+          <p class="viz-note" id="pr-note"></p>
+          <div id="pr-chart"></div>
+        </div>
+        <p>Prior-year status and spending alone reached an AUC of 0.825. Adding chronic conditions, health, and utilization gave a small, significant gain (0.836; DeLong p = 0.018), and boosted trees added nothing more (0.837; p = 0.55). Even the best model caught fewer than half of next year's high-cost adults in its top-risk decile.</p>
+
+        <div class="viz" id="eq-viz">
+          <div class="viz-head">
+            <h3>Who does the model miss?</h3>
+            <div class="seg" id="eq-seg">
+              <button type="button" data-g="race" class="on">Race/ethnicity</button>
+              <button type="button" data-g="ins">Insurance</button>
+            </div>
+          </div>
+          <p class="viz-note">Share flagged in the overall top 10% of predicted risk (P3 model, 2021). Dark bars: high-cost adults flagged. Light bars: adults with 3+ chronic conditions flagged, a rough measure of need.</p>
+          <div id="eq-chart"></div>
+        </div>
+        <p>The model treated racial and ethnic groups similarly, but the cost-based label showed up sharply by insurance. It flagged 62% of high-cost adults with public-only coverage but 31% with private coverage, and only 4% of uninsured adults with three or more chronic conditions, likely because they spend little regardless of need. The uninsured group was small, so that estimate is rough. A need-based label would help close that gap.</p>
+        <div class="btns" style="justify-content:flex-start">
+          <a class="btn" href="files/MEPS_HighCost_Longitudinal_Report.pdf">Report (PDF)</a>
+        </div>
+      </article>
+
+      <article id="actg175-survival">
+        <h2>Who Benefits from HIV Combination Therapy?</h2>
+        <p class="meta"><b>Columbia University · Survival Analysis (P8108) final project</b> · Fall 2026 · with Eric Zhang, Edmond Wong, Clement Li, and Heather Lu · R, survival, survRM2, grf, Claude API</p>
+        <p>The AIDS Clinical Trials Group Study 175 (1996) found that combination antiretroviral therapy beat zidovudine (ZDV) alone. We reanalyzed 1,578 trial patients to ask a sharper question: does everyone benefit equally, or do some patients gain much more? The outcome was time to the first of a CD4 decline of 50% or more, an AIDS-defining event, or death.</p>
+        <p>The group worked through Kaplan–Meier curves, log-rank tests, and Cox models; restricted mean survival time (RMST) and AFT models, because proportional hazards failed for treatment; Cox interaction tests; and a causal survival forest. <b>My part</b> was a new arm of the study: could a large language model, given only each patient's baseline chart and no outcomes, rank who would benefit as well as a forest trained on the trial data? I built the R pipeline that turns each patient into a short clinical note and calls Claude (claude-opus-5-5) with structured JSON output, then ran a 450-call pilot on 50 training patients to choose among three prompts using only parse rate, consistency, and spread. I locked the protocol before touching the test half, ran all 789 test patients with 100 repeated twice for consistency, probed the model for memory of the trial, and scored its ranking with the same held-out rank-weighted treatment effect (RATE) as the forest.</p>
+        <div class="stats">
+          <div class="stat"><b>+92 days</b><span>Event-free time on combination therapy over 1,000 days (95% CI 65–118)</span></div>
+          <div class="stat"><b>0.49</b><span>Adjusted hazard ratio, combination vs. ZDV</span></div>
+          <div class="stat"><b>r = 0.34</b><span>Spearman correlation, forest vs. LLM predicted benefit</span></div>
+        </div>
+
+        <div class="viz" id="km-viz">
+          <div class="viz-head">
+            <h3>Explore the survival curves</h3>
+            <div class="seg" role="tablist" aria-label="Patient group">
+              <button type="button" data-set="all" class="on">All patients</button>
+              <button type="button" data-set="str2">Prior ART</button>
+              <button type="button" data-set="symptom">Symptoms</button>
+              <button type="button" data-set="forest">Forest ranking</button>
+              <button type="button" data-set="llm">LLM ranking</button>
+            </div>
+          </div>
+          <p class="viz-note" id="km-note"></p>
+          <div class="km-panels" id="km-panels"></div>
+          <label class="slider">Day <input type="range" id="km-day" min="0" max="1200" step="10" value="1000"><output id="km-day-out">1000</output></label>
+          <div class="legend"><span><i style="background:#4472C4"></i>ZDV alone</span><span><i style="background:#ED7D31"></i>Combination</span><span class="muted">Kaplan–Meier estimates; drag the slider to read event-free survival on any day.</span></div>
+        </div>
+
+        <h3>What we found</h3>
+        <p>Combination therapy roughly halved the hazard of the event (adjusted HR 0.49, 95% CI 0.40–0.60), but the Schoenfeld test showed the effect was strongest early, so RMST became the primary measure: 919.6 vs. 827.9 event-free days over 1,000 days. Only symptomatic status modified the effect in Cox interaction models (p = 0.024), and none survived a Bonferroni correction. The paper's finding that ZDV + zalcitabine helped only treatment-naive patients did not replicate in this subset (interaction p = 0.126).</p>
+        <p>Neither the forest nor the LLM found heterogeneity that held up on held-out patients. The forest's AUTOC was 19.1 days (95% CI −16.8 to 54.9) and the LLM's was −2.7 (95% CI −37.6 to 32.3). The LLM's average predicted benefit (94 days) sat close to the observed 92, but a contamination probe showed the model knew the published trial in detail, so we did not credit that match to reasoning. The two methods agreed only weakly on who benefits most.</p>
+
+        <div class="viz" id="sc-viz">
+          <div class="viz-head"><h3>Forest vs. LLM: who benefits most?</h3></div>
+          <p class="viz-note">Each dot is one of the 789 test patients. Hover or tap a dot to read its predictions. Dashed lines mark each method's median, which splits patients into predicted high- and low-benefit groups.</p>
+          <div id="sc-chart"></div>
+          <table class="mini">
+            <thead><tr><th>Method</th><th>AUTOC (95% CI)</th><th>Observed benefit, high group</th><th>Observed benefit, low group</th></tr></thead>
+            <tbody>
+              <tr><td>Causal survival forest</td><td>19.1 (−16.8, 54.9)</td><td>117.5 days (n = 394)</td><td>76.6 days (n = 395)</td></tr>
+              <tr><td>LLM (Claude)</td><td>−2.7 (−37.6, 32.3)</td><td>101.0 days (n = 363)</td><td>89.1 days (n = 426)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="btns" style="justify-content:flex-start">
+          <a class="btn" href="files/ACTG175_Survival_Report.pdf">Report (PDF)</a>
+        </div>
+      </article>
 
       <article id="korea-simulator">
         <h2>Korea Population</h2>
@@ -338,6 +484,8 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding-block:20px;color
       </section>
       <section class="cv-sec" id="projects-cv">
         <h2>Projects</h2>
+        <div class="cv-entry"><p class="cv-date">December 2026</p><p class="cv-org"><b>Who Stays High-Cost? Persistent High Healthcare Spending in MEPS</b></p><p class="cv-role"><i>Analysis of Longitudinal Data (P8157) final project, individual · R</i></p><p class="cv-links"><a href="#meps-high-cost">Project page</a> · <a href="files/MEPS_HighCost_Longitudinal_Report.pdf">Report</a></p><ul><li>Showed that most of the persistence in high healthcare spending among 4,943 MEPS adults reflects stable person-level risk, with the prior-year odds ratio falling from 6.50 to 0.99 after Wooldridge initial-conditions random-effects modeling.</li><li>Predicted 2021 high-cost status with an AUC of 0.84 under temporal validation, and found boosted trees matched logistic regression (DeLong p = 0.55).</li><li>Audited model fairness by race/ethnicity and insurance, finding that only 4% of uninsured adults with 3+ chronic conditions were flagged, compared with 31% of publicly insured adults.</li></ul></div>
+        <div class="cv-entry"><p class="cv-date">December 2026</p><p class="cv-org"><b>Who Benefits from HIV Combination Therapy? Survival Analysis of ACTG 175</b></p><p class="cv-role"><i>Survival Analysis (P8108) final project, with Eric Zhang, Edmond Wong, Clement Li, and Heather Lu · R</i></p><p class="cv-links"><a href="#actg175-survival">Project page</a> · <a href="files/ACTG175_Survival_Report.pdf">Report</a></p><ul><li>Tested whether an LLM (Claude) reading only baseline charts could rank treatment benefit for 789 held-out trial patients, benchmarked against a causal survival forest with the same RATE evaluation.</li><li>Locked the prompt through a 450-call pilot on training patients, scored by parse rate, consistency, and spread, and ran a contamination probe that showed the model recalled the published trial.</li><li>Group analysis showed combination therapy added 92 event-free days over 1,000 days (95% CI 65 to 118), with no benefit heterogeneity that held up in held-out data.</li></ul></div>
         <div class="cv-entry"><p class="cv-date">August 2026</p><p class="cv-org"><b>South Korea Population Simulator</b></p><p class="cv-role"><i>Personal project · interactive web tool</i></p><p class="cv-links"><a href="#korea-simulator">Project page</a> · <a href="https://vp2587.github.io/korean_taxable_wages/">Live tool</a></p><ul><li>Forecast a century of population decline and rising dependency ratios under South Korea's record-low 0.75 fertility rate in a public cohort-component tool.</li><li>Decomposed Korea's taxable wage base into workforce-decline and wage-growth effects using age–gender wage profiles calibrated to OECD data (0.7% annual real wage growth).</li></ul></div>
         <div class="cv-entry"><p class="cv-date">May 2026</p><p class="cv-org"><b>Predicting Severe COVID-19 Infection</b></p><p class="cv-role"><i>Data Science II (P8106) final project · R</i></p><p class="cv-links"><a href="#covid-severity">Project page</a></p><ul><li>Achieved a test AUC of 0.882 on 1,000 participants by benchmarking six classifiers (logistic, elastic net, random forest, AdaBoost, linear and radial SVM) with 10-fold cross-validation.</li><li>Pinpointed vaccination status and systolic blood pressure as the top 2 risk factors, consistent across two models, using variable importance and partial dependence.</li></ul></div>
         <div class="cv-entry"><p class="cv-date">March 2026</p><p class="cv-org"><b>Breast Cancer Progression-Free Survival Across Two Cohorts</b></p><p class="cv-role"><i>Data Science II (P8106) midterm project, with Heather Lu and Clement Li · R</i></p><p class="cv-links"><a href="https://github.com/heather-lu/breast-cancer-pfs-prediction">Code</a> · <a href="https://github.com/heather-lu/breast-cancer-pfs-prediction/blob/main/dsci_II_midterm.pdf">Report</a></p><ul><li>Delivered an interpretable LASSO model for 2,000 patients (test RMSE 0.684) by benchmarking six regression models (OLS, ridge, LASSO, elastic net, GAM, MARS) with 10-fold cross-validation.</li><li>Exposed a 21% rise in prediction error (RMSE 0.684 to 0.829) in a cohort treated a decade later and traced it to shifts in HER2 and hormonal therapy effects, underscoring the need to revalidate models.</li></ul></div>
@@ -367,6 +515,7 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding-block:20px;color
 <footer>© 2026 Veerapetch Petchger</footer>
 </main>
 
+<script>window.SURV_DATA={"grid":[0,10,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,210,220,230,240,250,260,270,280,290,300,310,320,330,340,350,360,370,380,390,400,410,420,430,440,450,460,470,480,490,500,510,520,530,540,550,560,570,580,590,600,610,620,630,640,650,660,670,680,690,700,710,720,730,740,750,760,770,780,790,800,810,820,830,840,850,860,870,880,890,900,910,920,930,940,950,960,970,980,990,1000,1010,1020,1030,1040,1050,1060,1070,1080,1090,1100,1110,1120,1130,1140,1150,1160,1170,1180,1190,1200],"curves":{"all":{"zdv":[1.0,1.0,1.0,1.0,0.9981,0.9981,0.9944,0.9925,0.9925,0.9925,0.9925,0.9906,0.9887,0.9868,0.9831,0.9774,0.9717,0.9679,0.966,0.9622,0.9584,0.9565,0.9526,0.9374,0.9297,0.9278,0.9258,0.9239,0.9239,0.92,0.9181,0.9084,0.9026,0.9026,0.9006,0.8986,0.8967,0.8947,0.8927,0.8888,0.871,0.867,0.861,0.857,0.857,0.857,0.853,0.8489,0.8368,0.8307,0.8266,0.8225,0.8204,0.8204,0.8184,0.8163,0.8101,0.7957,0.7936,0.7853,0.7832,0.7832,0.7811,0.7727,0.7685,0.7579,0.7537,0.7515,0.7515,0.7494,0.7494,0.7494,0.7473,0.7322,0.7257,0.7214,0.7192,0.7171,0.7171,0.7149,0.7084,0.7084,0.6865,0.6798,0.6754,0.6732,0.6732,0.6732,0.671,0.6641,0.6501,0.6478,0.6454,0.6454,0.6454,0.6429,0.6429,0.6404,0.6404,0.6324,0.6296,0.6296,0.6296,0.6296,0.6296,0.6257,0.6257,0.6216,0.6216,0.6216,0.6216,0.6216,0.6216,0.6216,0.6216,0.6216,0.6216,0.6216,0.6216,0.6216,0.6216],"combo":[1.0,1.0,1.0,1.0,1.0,0.9981,0.9981,0.9981,0.9981,0.9981,0.9971,0.9971,0.9971,0.9971,0.9962,0.9933,0.9933,0.9933,0.9923,0.9914,0.9914,0.9904,0.9885,0.9875,0.9846,0.9837,0.9827,0.9817,0.9817,0.9807,0.9778,0.97,0.967,0.9641,0.9621,0.9621,0.9601,0.9591,0.9581,0.9571,0.9502,0.9492,0.9452,0.9442,0.9431,0.9421,0.9411,0.9371,0.93,0.927,0.925,0.9239,0.9229,0.9229,0.9219,0.9178,0.9137,0.9075,0.9045,0.9014,0.9003,0.8993,0.8993,0.8972,0.8972,0.8899,0.8847,0.8827,0.8827,0.8827,0.8795,0.8764,0.8743,0.8701,0.8669,0.8637,0.8616,0.8606,0.8574,0.8552,0.8542,0.852,0.8477,0.8434,0.8401,0.838,0.8369,0.8336,0.8292,0.8237,0.8181,0.8147,0.8147,0.8111,0.8111,0.8076,0.8064,0.8039,0.7962,0.7922,0.7895,0.7865,0.782,0.7788,0.7788,0.7771,0.7771,0.7713,0.7692,0.7692,0.7692,0.7692,0.7692,0.7692,0.7692,0.7692,0.7692,0.7692,0.7692,0.7692,0.7692]},"forest_hi":{"zdv":[1.0,1.0,1.0,1.0,1.0,1.0,0.9837,0.9837,0.9837,0.9837,0.9837,0.9756,0.9756,0.9675,0.9593,0.9431,0.9431,0.9431,0.9431,0.9431,0.9349,0.9349,0.9267,0.9103,0.9103,0.9103,0.9103,0.9103,0.9103,0.9103,0.9103,0.8937,0.8853,0.8853,0.8853,0.8853,0.8768,0.8768,0.8768,0.8768,0.8598,0.8598,0.8598,0.8598,0.8598,0.8598,0.8424,0.8337,0.8163,0.7989,0.79,0.79,0.79,0.79,0.79,0.79,0.781,0.7631,0.7631,0.7631,0.7631,0.7631,0.7631,0.7451,0.7361,0.718,0.7089,0.7089,0.7089,0.6998,0.6998,0.6998,0.6998,0.6722,0.663,0.663,0.663,0.6536,0.6536,0.6443,0.6349,0.6349,0.5877,0.5877,0.5782,0.5782,0.5782,0.5782,0.5782,0.5684,0.5488,0.539,0.539,0.539,0.539,0.539,0.539,0.5286,0.5286,0.5079,0.4973,0.4973,0.4973,0.4973,0.4973,0.4823,0.4823,0.4823,0.4823,0.4823,0.4823,0.4823,0.4823,0.4823,0.4823,0.4823,0.4823,0.4823,0.4823,0.4823,0.4823],"combo":[1.0,1.0,1.0,1.0,1.0,0.9963,0.9963,0.9963,0.9963,0.9963,0.9926,0.9926,0.9926,0.9926,0.9926,0.9889,0.9889,0.9889,0.9889,0.9889,0.9889,0.9889,0.9889,0.9889,0.9852,0.9852,0.9852,0.9852,0.9852,0.9852,0.9814,0.9739,0.9702,0.9626,0.9626,0.9626,0.9588,0.9588,0.955,0.955,0.9474,0.9474,0.9474,0.9474,0.9474,0.9474,0.9435,0.9435,0.9282,0.9282,0.9282,0.9243,0.9243,0.9243,0.9243,0.9165,0.9126,0.8968,0.8929,0.885,0.885,0.885,0.885,0.885,0.885,0.8692,0.8652,0.8612,0.8612,0.8612,0.8533,0.8453,0.8453,0.8334,0.8294,0.8254,0.8214,0.8214,0.8174,0.8134,0.8134,0.8134,0.8093,0.8093,0.8053,0.8012,0.8012,0.7971,0.793,0.7849,0.7765,0.7724,0.7724,0.7724,0.7724,0.7637,0.7637,0.7637,0.7545,0.7545,0.7545,0.7444,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392,0.7392],"n":394},"forest_lo":{"zdv":[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.9929,0.9929,0.9929,0.9929,0.9929,0.9929,0.9929,0.9858,0.9786,0.9786,0.9786,0.9786,0.9786,0.9714,0.9641,0.9569,0.9569,0.9569,0.9496,0.9423,0.9423,0.9423,0.935,0.9204,0.8984,0.8984,0.8984,0.891,0.891,0.891,0.891,0.891,0.876,0.876,0.876,0.8685,0.8609,0.8609,0.8534,0.8534,0.8458,0.8458,0.8458,0.8306,0.8306,0.8306,0.823,0.8153,0.8153,0.8153,0.8075,0.8075,0.8075,0.8075,0.8075,0.8075,0.7995,0.7835,0.7835,0.7755,0.7755,0.7755,0.7755,0.7755,0.7675,0.7675,0.7515,0.7355,0.7274,0.7274,0.7274,0.7274,0.7274,0.7188,0.7188,0.7188,0.7095,0.7095,0.7095,0.7095,0.7095,0.7095,0.7095,0.7095,0.7095,0.7095,0.7095,0.7095,0.7095,0.7095,0.7095,0.6934,0.6934,0.6934,0.6934,0.6934,0.6934,0.6934,0.6934,0.6934,0.6934,0.6934,0.6934,0.6934,0.6934],"combo":[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.996,0.996,0.996,0.996,0.9921,0.9921,0.9921,0.9881,0.9841,0.9802,0.9802,0.9802,0.9802,0.9802,0.9802,0.9761,0.9721,0.9721,0.9721,0.9721,0.9721,0.9721,0.9721,0.9721,0.9721,0.9679,0.9679,0.9679,0.9679,0.9679,0.9679,0.9679,0.9679,0.9637,0.9637,0.9637,0.9637,0.9594,0.9594,0.9594,0.9594,0.9509,0.9466,0.9466,0.9423,0.9423,0.938,0.938,0.9336,0.9336,0.9336,0.9336,0.9292,0.9292,0.9292,0.9292,0.9248,0.9204,0.9159,0.9159,0.9115,0.907,0.907,0.907,0.907,0.9024,0.9024,0.8979,0.8933,0.8887,0.8887,0.8887,0.8887,0.8794,0.8794,0.8746,0.8746,0.8746,0.8645,0.8645,0.8645,0.8645,0.8645,0.8589,0.8529,0.8529,0.8529,0.8529,0.8454,0.8454,0.8454,0.8454,0.8263,0.8263,0.8263,0.8263,0.8263,0.8263,0.8263,0.8263,0.8263,0.8263,0.8263,0.8263,0.8263,0.8263],"n":395},"llm_hi":{"zdv":[1.0,1.0,1.0,1.0,1.0,1.0,0.9916,0.9916,0.9916,0.9916,0.9916,0.9832,0.9832,0.9832,0.9748,0.9664,0.9664,0.9664,0.9664,0.9664,0.9664,0.9664,0.958,0.9328,0.9328,0.9328,0.9328,0.9328,0.9328,0.9243,0.9158,0.8989,0.8903,0.8903,0.8903,0.8903,0.8817,0.8817,0.8817,0.8646,0.8475,0.8475,0.8475,0.8387,0.8387,0.8387,0.821,0.8122,0.7854,0.7764,0.7764,0.7764,0.7671,0.7671,0.7671,0.7671,0.7486,0.7302,0.7302,0.7209,0.7209,0.7209,0.7117,0.6932,0.684,0.684,0.684,0.684,0.684,0.6743,0.6743,0.6743,0.6647,0.6549,0.6451,0.6451,0.6451,0.6352,0.6352,0.6253,0.6154,0.6154,0.5856,0.5856,0.5757,0.5757,0.5757,0.5757,0.5757,0.5656,0.5656,0.5656,0.5553,0.5553,0.5553,0.5553,0.5553,0.5446,0.5446,0.5335,0.5221,0.5221,0.5221,0.5221,0.5221,0.5076,0.5076,0.4927,0.4927,0.4927,0.4927,0.4927,0.4927,0.4927,0.4927,0.4927,0.4927,0.4927,0.4927,0.4927,0.4927],"combo":[1.0,1.0,1.0,1.0,1.0,0.9959,0.9959,0.9959,0.9959,0.9959,0.9918,0.9918,0.9918,0.9918,0.9918,0.9836,0.9836,0.9836,0.9836,0.9836,0.9836,0.9836,0.9795,0.9754,0.9712,0.9712,0.9712,0.9712,0.9712,0.9712,0.9629,0.9546,0.9504,0.942,0.942,0.942,0.9378,0.9378,0.9335,0.9335,0.925,0.925,0.925,0.925,0.925,0.925,0.9207,0.9207,0.9078,0.9078,0.9078,0.9035,0.9035,0.9035,0.9035,0.8948,0.8861,0.8686,0.8643,0.8555,0.8555,0.8512,0.8512,0.8512,0.8512,0.8423,0.8423,0.8379,0.8379,0.8379,0.8335,0.8246,0.8202,0.8113,0.8068,0.8068,0.7979,0.7979,0.7935,0.789,0.7845,0.7845,0.7801,0.7801,0.7755,0.7709,0.7709,0.7709,0.7572,0.748,0.7341,0.7295,0.7295,0.7295,0.7295,0.7247,0.7247,0.7247,0.7099,0.705,0.705,0.6997,0.6942,0.6942,0.6942,0.6942,0.6942,0.6812,0.6812,0.6812,0.6812,0.6812,0.6812,0.6812,0.6812,0.6812,0.6812,0.6812,0.6812,0.6812,0.6812],"n":363},"llm_lo":{"zdv":[1.0,1.0,1.0,1.0,1.0,1.0,0.9932,0.9932,0.9932,0.9932,0.9932,0.9932,0.9932,0.9864,0.9864,0.9795,0.9726,0.9726,0.9726,0.9726,0.9656,0.9656,0.9656,0.9656,0.9586,0.9586,0.9586,0.9586,0.9586,0.9586,0.9586,0.9515,0.9515,0.9515,0.9442,0.937,0.937,0.937,0.9297,0.9297,0.9079,0.9079,0.9079,0.9079,0.9079,0.9079,0.9079,0.9079,0.9006,0.8933,0.8859,0.8785,0.8785,0.8785,0.8711,0.8711,0.8711,0.8711,0.8711,0.8637,0.8637,0.8637,0.8637,0.8562,0.8562,0.841,0.8259,0.8259,0.8259,0.8259,0.8259,0.8259,0.8259,0.7953,0.7953,0.7876,0.7876,0.7876,0.7876,0.7876,0.78,0.78,0.7492,0.7337,0.7259,0.7259,0.7259,0.7259,0.7259,0.7175,0.7,0.691,0.691,0.691,0.691,0.691,0.691,0.691,0.691,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802,0.6802],"combo":[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.9964,0.9964,0.9964,0.9964,0.9964,0.9928,0.9928,0.9928,0.9928,0.9928,0.9928,0.9928,0.9892,0.9892,0.9892,0.9892,0.9892,0.9892,0.9892,0.9892,0.9892,0.9854,0.9854,0.9854,0.9854,0.9854,0.9854,0.9854,0.9854,0.9779,0.9779,0.9779,0.9779,0.974,0.974,0.974,0.974,0.9702,0.9663,0.9663,0.9624,0.9624,0.9624,0.9624,0.9585,0.9585,0.9506,0.9467,0.9428,0.9428,0.9428,0.9388,0.9348,0.9348,0.9269,0.9269,0.9188,0.9188,0.9188,0.9188,0.9188,0.9188,0.9188,0.9148,0.9107,0.9066,0.9066,0.9066,0.9025,0.9025,0.9025,0.9025,0.9025,0.9025,0.8934,0.8934,0.8888,0.8888,0.8888,0.8888,0.8888,0.8888,0.8824,0.8824,0.8756,0.8756,0.8756,0.8756,0.8756,0.8756,0.8756,0.8756,0.8756,0.8756,0.8756,0.8756,0.8756,0.8756,0.8756,0.8756,0.8756,0.8756],"n":426},"str2_naive":{"zdv":[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.9955,0.991,0.991,0.991,0.991,0.9819,0.9819,0.9819,0.9682,0.9591,0.9591,0.9591,0.9591,0.9591,0.9591,0.9545,0.9499,0.9453,0.9453,0.9453,0.9406,0.9406,0.9406,0.936,0.936,0.9031,0.9031,0.8984,0.8936,0.8936,0.8936,0.8887,0.8839,0.8839,0.8742,0.8693,0.8644,0.8644,0.8644,0.8595,0.8595,0.8595,0.8397,0.8397,0.8297,0.8246,0.8246,0.8195,0.8093,0.8093,0.8041,0.7938,0.7938,0.7938,0.7886,0.7886,0.7886,0.7886,0.778,0.778,0.7727,0.7727,0.7727,0.7727,0.7727,0.7619,0.7619,0.7457,0.7295,0.7241,0.7186,0.7186,0.7186,0.7186,0.7186,0.7126,0.7126,0.7126,0.7126,0.7126,0.7126,0.7126,0.7126,0.7126,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052,0.7052],"combo":[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.9976,0.9953,0.9953,0.9953,0.9953,0.9953,0.9905,0.9905,0.9881,0.9881,0.9881,0.9857,0.9833,0.9784,0.9784,0.9784,0.9784,0.9784,0.9784,0.9784,0.9784,0.9784,0.9735,0.9735,0.9709,0.9684,0.9684,0.9659,0.9659,0.9659,0.9634,0.9608,0.9608,0.9608,0.9608,0.9608,0.9608,0.9557,0.9557,0.9505,0.9478,0.9426,0.9426,0.9426,0.9426,0.94,0.94,0.9373,0.9347,0.9321,0.9321,0.9321,0.9268,0.9214,0.9188,0.9134,0.9107,0.9053,0.9053,0.9053,0.9025,0.9025,0.9025,0.8997,0.8969,0.8913,0.8885,0.8885,0.8885,0.8857,0.8829,0.88,0.874,0.8708,0.8708,0.8675,0.8675,0.8642,0.8607,0.8607,0.8529,0.8487,0.8443,0.8443,0.8443,0.8443,0.8443,0.8443,0.8443,0.8366,0.8366,0.8366,0.8366,0.8366,0.8366,0.8366,0.8366,0.8366,0.8366,0.8366,0.8366,0.8366,0.8366],"n":648},"str2_exp":{"zdv":[1.0,1.0,1.0,1.0,0.9968,0.9968,0.9903,0.9871,0.9871,0.9871,0.9871,0.9838,0.9806,0.9773,0.9708,0.9643,0.9577,0.9512,0.9479,0.9413,0.9413,0.938,0.9315,0.915,0.9084,0.905,0.9017,0.8984,0.8984,0.8917,0.8917,0.8782,0.8715,0.8715,0.8681,0.8681,0.8647,0.8613,0.8613,0.8545,0.8477,0.8408,0.8338,0.8304,0.8304,0.8304,0.8269,0.8235,0.8026,0.7991,0.7956,0.7921,0.7885,0.7885,0.7885,0.785,0.7744,0.7638,0.7602,0.7531,0.7531,0.7531,0.7531,0.746,0.7389,0.7245,0.7245,0.721,0.721,0.721,0.721,0.721,0.7174,0.6992,0.6884,0.6847,0.6811,0.6774,0.6774,0.6738,0.6702,0.6702,0.6444,0.6444,0.6407,0.6407,0.6407,0.6407,0.637,0.6257,0.6069,0.6032,0.5993,0.5993,0.5993,0.5955,0.5955,0.5915,0.5915,0.5833,0.579,0.579,0.579,0.579,0.579,0.5736,0.5736,0.568,0.568,0.568,0.568,0.568,0.568,0.568,0.568,0.568,0.568,0.568,0.568,0.568,0.568],"combo":[1.0,1.0,1.0,1.0,1.0,0.9968,0.9968,0.9968,0.9968,0.9968,0.9952,0.9952,0.9952,0.9952,0.9936,0.9887,0.9887,0.9887,0.9887,0.9887,0.9887,0.9871,0.9839,0.9822,0.9806,0.979,0.979,0.9773,0.9773,0.9773,0.9741,0.9642,0.9593,0.9544,0.9511,0.9511,0.9478,0.9461,0.9444,0.9428,0.9345,0.9328,0.9278,0.9278,0.9261,0.9261,0.9244,0.9177,0.9077,0.9043,0.9009,0.8992,0.8975,0.8975,0.8958,0.8925,0.8857,0.8789,0.8755,0.8738,0.8721,0.8704,0.8704,0.8687,0.8687,0.8584,0.8515,0.8498,0.8498,0.8498,0.8481,0.8464,0.8446,0.8412,0.8377,0.836,0.8325,0.8308,0.8273,0.8238,0.8221,0.8204,0.8151,0.8116,0.8081,0.8045,0.8028,0.7992,0.7939,0.7868,0.7814,0.7779,0.7779,0.7742,0.7742,0.7706,0.7706,0.7669,0.7593,0.7554,0.7534,0.7493,0.7429,0.7386,0.7386,0.7363,0.7363,0.7312,0.7286,0.7286,0.7286,0.7286,0.7286,0.7286,0.7286,0.7286,0.7286,0.7286,0.7286,0.7286,0.7286],"n":930},"symptom_asym":{"zdv":[1.0,1.0,1.0,1.0,1.0,1.0,0.9955,0.9932,0.9932,0.9932,0.9932,0.991,0.9887,0.9865,0.9842,0.9796,0.9751,0.9705,0.9682,0.9659,0.9637,0.9614,0.9568,0.9476,0.943,0.9407,0.9384,0.9361,0.9361,0.9338,0.9315,0.9222,0.9152,0.9152,0.9128,0.9105,0.9081,0.9058,0.9034,0.8987,0.8774,0.8751,0.8679,0.8631,0.8631,0.8631,0.8607,0.8559,0.8487,0.8414,0.8365,0.8316,0.8316,0.8316,0.8292,0.8267,0.8194,0.8021,0.7997,0.7922,0.7897,0.7897,0.7872,0.7796,0.7746,0.7644,0.7594,0.7594,0.7594,0.7594,0.7594,0.7594,0.7568,0.7439,0.7414,0.7362,0.7336,0.731,0.731,0.7284,0.7232,0.7232,0.7049,0.697,0.6943,0.6917,0.6917,0.6917,0.689,0.6835,0.6696,0.6668,0.6639,0.6639,0.6639,0.661,0.661,0.658,0.658,0.6516,0.6482,0.6482,0.6482,0.6482,0.6482,0.6482,0.6482,0.6434,0.6434,0.6434,0.6434,0.6434,0.6434,0.6434,0.6434,0.6434,0.6434,0.6434,0.6434,0.6434,0.6434],"combo":[1.0,1.0,1.0,1.0,1.0,0.9988,0.9988,0.9988,0.9988,0.9988,0.9977,0.9977,0.9977,0.9977,0.9977,0.9965,0.9965,0.9965,0.9965,0.9953,0.9953,0.9942,0.993,0.9918,0.9907,0.9907,0.9907,0.9895,0.9895,0.9883,0.9871,0.9788,0.9764,0.9728,0.9716,0.9716,0.9692,0.968,0.968,0.968,0.9619,0.9607,0.957,0.9558,0.9546,0.9533,0.9521,0.9497,0.9447,0.9422,0.941,0.9398,0.9385,0.9385,0.9373,0.9335,0.9297,0.9247,0.9222,0.9209,0.9197,0.9184,0.9184,0.9159,0.9159,0.9133,0.9069,0.9057,0.9057,0.9057,0.9031,0.9018,0.9005,0.8967,0.8954,0.8915,0.8889,0.8889,0.8863,0.885,0.8836,0.881,0.8784,0.8731,0.8691,0.8664,0.8651,0.8624,0.8597,0.8543,0.8516,0.8473,0.8473,0.843,0.843,0.8386,0.8371,0.8341,0.8293,0.8244,0.8227,0.8191,0.8154,0.8115,0.8115,0.8094,0.8094,0.8022,0.7996,0.7996,0.7996,0.7996,0.7996,0.7996,0.7996,0.7996,0.7996,0.7996,0.7996,0.7996,0.7996],"n":1304},"symptom_sym":{"zdv":[1.0,1.0,1.0,1.0,0.9888,0.9888,0.9888,0.9888,0.9888,0.9888,0.9888,0.9888,0.9888,0.9888,0.9775,0.9662,0.9548,0.9548,0.9548,0.9434,0.9319,0.9319,0.9319,0.8859,0.8626,0.8626,0.8626,0.8626,0.8626,0.8509,0.8509,0.8391,0.8391,0.8391,0.8391,0.8391,0.8391,0.8391,0.8391,0.8391,0.8391,0.8266,0.8266,0.8266,0.8266,0.8266,0.8141,0.8141,0.7761,0.7761,0.7761,0.7761,0.7634,0.7634,0.7634,0.7634,0.7634,0.7634,0.7634,0.7507,0.7507,0.7507,0.7507,0.7379,0.7379,0.725,0.725,0.7118,0.7118,0.6986,0.6986,0.6986,0.6986,0.6723,0.6459,0.6459,0.6459,0.6459,0.6459,0.6459,0.6327,0.6327,0.5926,0.5926,0.5791,0.5791,0.5791,0.5791,0.5791,0.565,0.5509,0.5509,0.5509,0.5509,0.5509,0.5509,0.5509,0.5509,0.5509,0.5347,0.5347,0.5347,0.5347,0.5347,0.5347,0.5079,0.5079,0.5079,0.5079,0.5079,0.5079,0.5079,0.5079,0.5079,0.5079,0.5079,0.5079,0.5079,0.5079,0.5079,0.5079],"combo":[1.0,1.0,1.0,1.0,1.0,0.9946,0.9946,0.9946,0.9946,0.9946,0.9946,0.9946,0.9946,0.9946,0.9892,0.9783,0.9783,0.9783,0.9729,0.9729,0.9729,0.9729,0.9674,0.9674,0.9565,0.9511,0.9457,0.9457,0.9457,0.9457,0.9347,0.9292,0.9237,0.9237,0.9181,0.9181,0.9181,0.9181,0.9125,0.907,0.8958,0.8958,0.8903,0.8903,0.8903,0.8903,0.8903,0.8791,0.8624,0.8569,0.8513,0.8513,0.8513,0.8513,0.8513,0.8457,0.8401,0.8289,0.8233,0.8121,0.8121,0.8121,0.8121,0.8121,0.8121,0.7839,0.7839,0.7783,0.7783,0.7783,0.7726,0.7614,0.7557,0.75,0.7385,0.7385,0.7385,0.7328,0.7271,0.7214,0.7214,0.7214,0.7097,0.7097,0.7097,0.7097,0.7097,0.7038,0.6919,0.686,0.6681,0.6681,0.6681,0.6681,0.6681,0.6681,0.6681,0.6681,0.6484,0.6484,0.641,0.641,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329,0.6329],"n":274}},"scatter":[[106.0,116.7],[97.3,100.0],[112.3,90.0],[104.4,140.0],[116.6,123.3],[108.4,80.0],[111.5,140.0],[117.1,100.0],[85.3,130.0],[89.4,90.0],[126.0,76.7],[82.9,70.0],[113.6,90.0],[107.8,120.0],[83.9,80.0],[107.6,120.0],[76.5,70.0],[99.7,80.0],[81.9,90.0],[52.6,70.0],[97.0,90.0],[87.4,100.0],[92.7,110.0],[100.4,120.0],[106.3,110.0],[73.8,110.0],[91.2,70.0],[105.7,75.0],[103.4,60.0],[121.0,150.0],[105.9,70.0],[108.3,80.0],[53.7,70.0],[109.4,120.0],[108.5,90.0],[77.2,60.0],[91.8,100.0],[110.6,108.3],[106.0,90.0],[109.4,150.0],[96.0,140.0],[85.9,55.0],[53.5,100.0],[78.8,110.0],[109.8,50.0],[62.0,70.0],[79.4,80.0],[125.7,100.0],[101.6,70.0],[78.9,70.0],[113.7,80.0],[82.0,80.0],[77.0,80.0],[89.8,80.0],[130.4,110.0],[88.4,70.0],[77.2,80.0],[80.8,130.0],[83.0,120.0],[97.6,70.0],[109.0,80.0],[104.5,110.0],[80.0,100.0],[106.0,100.0],[90.6,85.0],[47.0,35.0],[109.1,100.0],[105.4,90.0],[115.7,110.0],[71.1,70.0],[86.8,130.0],[117.7,80.0],[128.5,100.0],[126.3,130.0],[125.5,110.0],[109.2,123.3],[95.5,70.0],[93.2,90.0],[75.5,80.0],[105.6,80.0],[87.9,60.0],[70.5,80.0],[73.5,110.0],[59.6,80.0],[112.6,116.7],[99.4,90.0],[91.6,120.0],[110.4,95.0],[101.0,80.0],[77.2,80.0],[93.9,123.3],[122.3,110.0],[118.3,100.0],[86.3,80.0],[76.9,110.0],[114.9,100.0],[87.4,70.0],[91.6,100.0],[100.1,80.0],[80.0,120.0],[126.0,110.0],[97.6,120.0],[91.5,120.0],[126.5,130.0],[130.7,110.0],[90.4,78.3],[71.9,115.0],[102.8,110.0],[115.1,80.0],[74.9,70.0],[112.5,83.3],[106.5,130.0],[100.0,150.0],[95.3,70.0],[113.7,110.0],[96.2,100.0],[100.8,140.0],[67.3,105.0],[45.8,70.0],[81.1,60.0],[78.9,70.0],[73.6,55.0],[73.6,120.0],[113.6,65.0],[43.5,35.0],[58.3,70.0],[60.7,80.0],[91.3,120.0],[80.9,80.0],[81.3,80.0],[91.0,70.0],[112.6,70.0],[86.9,80.0],[119.9,126.7],[129.5,90.0],[109.4,130.0],[122.7,110.0],[120.7,110.0],[85.7,120.0],[73.9,130.0],[95.1,140.0],[99.4,120.0],[66.6,80.0],[105.0,65.0],[58.3,55.0],[100.5,110.0],[75.9,130.0],[101.3,150.0],[98.6,66.7],[68.7,70.0],[84.1,85.0],[97.1,70.0],[66.7,116.7],[68.5,90.0],[83.2,100.0],[80.1,100.0],[98.6,120.0],[126.3,100.0],[97.2,120.0],[112.7,120.0],[102.7,130.0],[99.3,80.0],[89.7,130.0],[108.4,120.0],[92.5,100.0],[117.9,105.0],[102.4,110.0],[119.4,93.3],[104.4,80.0],[123.7,116.7],[77.5,70.0],[98.5,80.0],[117.5,100.0],[117.2,100.0],[72.0,60.0],[78.6,110.0],[73.5,90.0],[116.8,120.0],[120.5,90.0],[80.9,130.0],[115.7,100.0],[113.8,150.0],[118.1,90.0],[98.2,130.0],[59.7,103.3],[76.0,90.0],[100.9,150.0],[93.9,80.0],[77.7,75.0],[78.9,100.0],[100.6,90.0],[85.0,100.0],[81.2,140.0],[93.3,100.0],[95.3,85.0],[113.8,120.0],[93.6,100.0],[105.8,85.0],[72.5,110.0],[87.4,70.0],[100.0,86.7],[59.3,70.0],[91.2,80.0],[74.7,130.0],[116.6,80.0],[98.7,90.0],[113.1,110.0],[74.2,70.0],[56.2,80.0],[69.9,100.0],[89.3,110.0],[56.2,90.0],[91.9,80.0],[88.4,80.0],[93.4,110.0],[72.7,100.0],[59.3,65.0],[107.1,86.7],[76.6,80.0],[102.2,130.0],[70.2,70.0],[84.2,110.0],[78.8,120.0],[101.7,130.0],[71.9,100.0],[74.3,100.0],[125.6,140.0],[100.8,136.7],[81.7,110.0],[109.3,140.0],[86.3,90.0],[93.9,100.0],[112.6,70.0],[108.0,80.0],[120.7,110.0],[117.9,70.0],[63.3,70.0],[33.4,70.0],[56.4,70.0],[103.0,110.0],[90.4,110.0],[113.2,56.7],[67.1,80.0],[121.2,86.7],[63.9,110.0],[80.7,120.0],[78.2,110.0],[71.7,60.0],[70.3,100.0],[56.5,61.7],[47.4,60.0],[69.2,80.0],[100.4,70.0],[89.2,80.0],[93.1,90.0],[101.1,120.0],[122.8,85.0],[49.7,76.7],[121.6,140.0],[89.0,120.0],[106.9,100.0],[114.9,70.0],[85.7,110.0],[76.0,100.0],[96.4,80.0],[52.0,80.0],[111.7,65.0],[94.5,70.0],[66.9,76.7],[124.5,70.0],[56.5,61.7],[81.5,80.0],[108.6,80.0],[98.9,80.0],[118.3,123.3],[75.5,90.0],[86.1,110.0],[75.0,120.0],[110.2,150.0],[73.5,55.0],[87.3,60.0],[69.3,90.0],[84.7,55.0],[52.6,70.0],[53.2,70.0],[124.5,90.0],[124.5,110.0],[110.6,110.0],[129.9,120.0],[104.9,120.0],[103.4,120.0],[88.8,110.0],[100.7,96.7],[82.2,110.0],[109.1,100.0],[97.8,90.0],[79.7,120.0],[88.8,70.0],[116.8,100.0],[111.0,100.0],[82.5,110.0],[97.1,80.0],[52.2,80.0],[80.0,90.0],[90.0,90.0],[84.3,70.0],[124.5,75.0],[65.9,120.0],[109.6,120.0],[103.5,120.0],[89.4,70.0],[76.3,120.0],[107.8,110.0],[93.7,110.0],[98.6,110.0],[71.6,110.0],[87.7,60.0],[96.9,120.0],[73.3,120.0],[77.0,90.0],[90.7,110.0],[43.2,80.0],[114.9,70.0],[116.6,80.0],[89.6,110.0],[112.4,70.0],[54.1,80.0],[105.2,70.0],[121.5,70.0],[136.2,75.0],[115.1,110.0],[110.8,100.0],[90.3,120.0],[119.3,110.0],[110.4,140.0],[72.7,85.0],[98.9,120.0],[92.5,120.0],[66.4,90.0],[66.9,80.0],[67.6,103.3],[64.5,63.3],[101.9,75.0],[70.1,70.0],[73.1,83.3],[53.2,80.0],[105.4,100.0],[86.9,85.0],[63.4,70.0],[118.0,120.0],[55.9,70.0],[130.4,120.0],[109.1,90.0],[77.1,100.0],[83.8,140.0],[71.5,80.0],[104.5,110.0],[95.8,110.0],[87.8,70.0],[117.0,70.0],[71.5,65.0],[116.8,90.0],[111.2,110.0],[88.0,120.0],[84.4,110.0],[91.9,90.0],[102.0,85.0],[117.1,70.0],[106.6,80.0],[60.8,100.0],[87.7,130.0],[88.2,120.0],[107.7,76.7],[125.8,100.0],[111.9,70.0],[115.6,110.0],[118.4,120.0],[108.1,110.0],[112.9,80.0],[128.0,55.0],[88.2,70.0],[114.4,110.0],[96.6,80.0],[96.0,90.0],[83.7,110.0],[112.7,100.0],[87.1,110.0],[72.3,90.0],[92.4,90.0],[123.4,120.0],[117.1,110.0],[109.4,106.7],[85.7,120.0],[82.2,110.0],[64.0,45.0],[62.2,70.0],[83.0,100.0],[79.6,90.0],[84.2,100.0],[71.8,80.0],[104.7,110.0],[80.0,85.0],[101.3,80.0],[101.1,110.0],[88.5,80.0],[94.6,80.0],[86.3,120.0],[85.1,80.0],[122.0,120.0],[121.7,130.0],[118.3,110.0],[108.0,90.0],[120.9,80.0],[109.1,70.0],[109.7,120.0],[117.1,110.0],[69.7,110.0],[83.0,110.0],[97.0,83.3],[98.2,120.0],[99.2,100.0],[63.4,80.0],[106.8,60.0],[39.3,80.0],[84.4,80.0],[60.9,80.0],[60.9,50.0],[95.0,70.0],[110.7,110.0],[111.6,70.0],[80.0,120.0],[121.3,70.0],[87.4,70.0],[77.3,60.0],[86.5,70.0],[104.2,80.0],[118.6,120.0],[127.8,75.0],[74.6,70.0],[105.2,123.3],[99.2,140.0],[79.3,80.0],[80.0,100.0],[109.3,110.0],[90.8,90.0],[94.8,70.0],[65.7,70.0],[90.4,133.3],[115.1,130.0],[92.5,110.0],[110.6,110.0],[84.4,120.0],[77.6,160.0],[69.2,100.0],[99.4,110.0],[47.5,70.0],[122.5,100.0],[91.2,116.7],[50.5,80.0],[85.8,120.0],[113.4,70.0],[91.5,70.0],[92.7,55.0],[92.6,110.0],[100.2,60.0],[85.7,70.0],[71.6,50.0],[107.4,130.0],[97.1,80.0],[110.9,90.0],[85.7,100.0],[110.1,80.0],[102.2,98.3],[62.3,70.0],[118.5,110.0],[119.4,90.0],[105.7,110.0],[56.9,55.0],[51.3,90.0],[84.0,96.7],[72.6,80.0],[79.3,110.0],[88.3,70.0],[106.6,110.0],[132.6,100.0],[77.8,140.0],[99.1,120.0],[104.1,120.0],[89.3,130.0],[115.5,95.0],[119.5,65.0],[117.0,90.0],[102.0,120.0],[76.1,70.0],[99.3,100.0],[65.5,70.0],[54.3,70.0],[94.2,110.0],[89.5,90.0],[63.2,76.7],[73.1,110.0],[107.7,100.0],[121.2,120.0],[66.8,45.0],[66.4,70.0],[97.4,140.0],[109.8,90.0],[83.4,180.0],[97.1,90.0],[118.6,70.0],[44.7,75.0],[74.4,70.0],[85.2,120.0],[93.2,90.0],[53.3,70.0],[92.3,110.0],[89.7,90.0],[117.4,120.0],[77.4,110.0],[74.1,75.0],[69.4,55.0],[40.3,90.0],[68.1,55.0],[97.8,80.0],[91.5,80.0],[86.5,80.0],[102.7,70.0],[99.8,130.0],[89.3,90.0],[53.8,58.3],[72.3,90.0],[109.6,120.0],[85.1,70.0],[80.2,70.0],[106.1,120.0],[74.6,80.0],[62.7,70.0],[92.6,90.0],[89.9,110.0],[80.3,90.0],[88.5,80.0],[74.3,80.0],[67.7,80.0],[106.1,50.0],[63.3,80.0],[95.9,50.0],[59.6,63.3],[88.6,80.0],[71.0,75.0],[107.5,110.0],[116.3,110.0],[84.2,80.0],[75.3,80.0],[82.0,70.0],[66.7,70.0],[113.7,103.3],[102.8,130.0],[92.2,110.0],[95.9,80.0],[76.2,55.0],[118.0,120.0],[111.7,100.0],[75.8,100.0],[75.1,100.0],[81.5,110.0],[100.8,80.0],[88.4,110.0],[95.3,66.7],[93.1,100.0],[92.8,80.0],[79.7,90.0],[83.4,110.0],[61.4,60.0],[107.0,65.0],[83.5,60.0],[80.3,70.0],[113.6,80.0],[118.4,130.0],[117.2,120.0],[53.6,90.0],[118.8,140.0],[93.6,90.0],[116.6,140.0],[75.3,90.0],[111.8,108.3],[122.9,130.0],[127.2,100.0],[89.7,55.0],[77.2,90.0],[114.4,70.0],[51.6,70.0],[80.4,90.0],[92.9,90.0],[83.7,70.0],[65.8,70.0],[124.7,90.0],[103.1,70.0],[81.1,100.0],[97.6,90.0],[74.8,80.0],[118.3,90.0],[109.4,70.0],[97.0,55.0],[117.8,103.3],[104.3,110.0],[127.6,100.0],[109.6,120.0],[67.2,80.0],[95.8,110.0],[95.8,120.0],[110.6,55.0],[110.7,140.0],[81.2,80.0],[90.5,80.0],[51.5,70.0],[99.0,90.0],[71.2,110.0],[79.0,80.0],[77.5,90.0],[111.7,110.0],[44.0,70.0],[86.5,70.0],[85.9,70.0],[112.2,100.0],[90.5,140.0],[90.4,90.0],[95.1,123.3],[62.1,55.0],[68.6,80.0],[89.6,80.0],[56.6,70.0],[80.8,80.0],[87.6,60.0],[90.8,150.0],[72.4,68.3],[52.0,70.0],[55.8,80.0],[70.5,90.0],[100.2,70.0],[108.9,90.0],[62.0,90.0],[84.0,120.0],[106.2,110.0],[102.3,100.0],[113.0,130.0],[119.2,90.0],[103.6,90.0],[90.7,70.0],[107.8,120.0],[75.3,70.0],[115.5,120.0],[72.9,60.0],[109.0,80.0],[110.7,60.0],[100.9,90.0],[72.9,90.0],[126.4,110.0],[86.2,70.0],[88.6,90.0],[91.2,110.0],[98.1,110.0],[92.7,70.0],[108.7,140.0],[114.6,80.0],[50.3,60.0],[109.6,70.0],[95.8,100.0],[115.4,120.0],[85.1,90.0],[82.5,90.0],[91.3,70.0],[83.6,110.0],[105.5,130.0],[108.8,90.0],[101.5,110.0],[96.7,70.0],[82.8,80.0],[72.9,90.0],[106.1,70.0],[80.4,70.0],[73.7,110.0],[112.9,80.0],[130.2,90.0],[56.7,80.0],[108.4,83.3],[54.2,65.0],[123.9,120.0],[70.6,100.0],[96.8,100.0],[78.8,65.0],[82.8,55.0],[75.2,70.0],[103.6,63.3],[56.9,80.0],[87.1,90.0],[81.8,90.0],[115.0,80.0],[47.2,70.0],[90.0,120.0],[78.0,100.0],[79.8,90.0],[78.3,80.0],[74.2,55.0],[87.1,90.0],[85.5,110.0],[74.8,70.0],[68.7,80.0],[119.2,70.0],[76.1,50.0],[100.6,160.0],[99.0,95.0],[92.5,120.0],[85.5,100.0],[85.3,110.0],[81.6,73.3],[87.6,140.0],[104.1,78.3],[72.0,100.0],[82.9,60.0],[69.6,90.0],[74.2,90.0],[63.4,70.0],[64.2,70.0],[65.5,80.0],[45.1,70.0],[73.6,50.0],[90.0,80.0],[109.4,80.0],[114.0,45.0],[75.0,100.0],[81.8,90.0],[84.9,90.0],[98.2,80.0],[92.9,90.0],[75.9,55.0],[116.6,140.0],[79.8,90.0],[89.0,55.0],[82.7,100.0],[97.7,130.0],[100.0,100.0],[92.2,70.0],[112.8,110.0],[110.3,81.7],[71.1,80.0],[97.7,103.3],[110.5,110.0],[117.0,80.0],[91.3,70.0],[90.6,113.3],[133.1,120.0],[128.0,110.0],[107.0,50.0],[103.0,100.0],[126.9,120.0],[102.7,133.3],[68.9,70.0],[81.7,120.0],[95.8,110.0],[86.3,130.0],[105.1,75.0],[109.9,100.0],[88.9,130.0],[119.3,140.0],[111.1,130.0],[111.2,140.0],[117.3,120.0],[98.7,130.0],[91.7,110.0],[49.9,60.0],[86.3,85.0],[126.6,90.0],[122.6,120.0],[116.2,150.0],[109.5,120.0],[93.0,140.0],[112.1,100.0],[65.2,80.0],[111.4,133.3],[127.2,120.0],[77.5,45.0],[95.6,110.0],[103.0,120.0],[115.3,140.0],[89.5,113.3],[81.9,100.0],[110.2,70.0],[117.7,110.0],[108.8,120.0]]};</script>
 <script>
 document.addEventListener("click",function(e){
   var b=e.target.closest(".copy"); if(!b) return;
@@ -377,7 +526,7 @@ document.addEventListener("click",function(e){
 });
 (function(){
   var views = ["home","projects","resume","cv"];
-  var projectIds = ["korea-simulator","covid-severity","breast-cancer-pfs","world-cup-sql","congestion-pricing"];
+  var projectIds = ["meps-high-cost","actg175-survival","korea-simulator","covid-severity","breast-cancer-pfs","world-cup-sql","congestion-pricing"];
   var cvIds = ["education","research","teaching","projects-cv","service","skills"];
   function route(){
     var h = (location.hash || "#home").slice(1);
@@ -396,5 +545,157 @@ document.addEventListener("click",function(e){
 })();
 </script>
 
+<script>
+(function(){
+  var D = window.SURV_DATA; if(!D) return;
+  var NS="http://www.w3.org/2000/svg", C0="#4472C4", C1="#ED7D31";
+  function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+  var SETS={
+    all:{note:"All 1,578 patients. Combination therapy kept more patients event-free across follow-up.",panels:[["all","All patients (n = 1,578)"]]},
+    str2:{note:"By prior antiretroviral therapy. The trial paper reported benefit mainly in treatment-naive patients; here both groups benefit and the Cox interaction was not significant (p = 0.67).",panels:[["str2_naive","Treatment-naive"],["str2_exp","Treatment-experienced"]]},
+    symptom:{note:"By symptomatic HIV at baseline. This was the only nominally significant modifier (p = 0.024), and it did not survive a Bonferroni correction.",panels:[["symptom_asym","Asymptomatic"],["symptom_sym","Symptomatic"]]},
+    forest:{note:"Test half, split at the causal survival forest's median predicted benefit. Observed benefit: 117.5 vs. 76.6 days, a gap within the uncertainty (AUTOC 95% CI −16.8 to 54.9).",panels:[["forest_hi","Forest: predicted high benefit"],["forest_lo","Forest: predicted low benefit"]]},
+    llm:{note:"Test half, split at the LLM's median predicted benefit. Observed benefit: 101.0 vs. 89.1 days, no better than chance (AUTOC 95% CI −37.6 to 32.3).",panels:[["llm_hi","LLM: predicted high benefit"],["llm_lo","LLM: predicted low benefit"]]}
+  };
+  var W=420,H=250,m={l:38,r:10,t:8,b:30},x=function(t){return m.l+(W-m.l-m.r)*t/1200},y=function(s){return m.t+(H-m.t-m.b)*(1-s)};
+  var panels=[];
+  function stepPath(v){var g=D.grid,d="M"+x(0)+","+y(v[0]);for(var i=1;i<g.length;i++){d+="H"+x(g[i]).toFixed(1)+"V"+y(v[i]).toFixed(1);}return d;}
+  function draw(key){
+    var host=document.getElementById("km-panels");host.innerHTML="";panels=[];
+    document.getElementById("km-note").textContent=SETS[key].note;
+    SETS[key].panels.forEach(function(p){
+      var c=D.curves[p[0]],box=document.createElement("div");box.className="km-panel";
+      var lab=p[1]+(c.n&&key!=="all"?" (n = "+c.n.toLocaleString()+")":"");
+      box.innerHTML="<h4></h4><div class='read'></div>";box.querySelector("h4").textContent=lab;host.appendChild(box);
+      var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Kaplan-Meier curves, "+lab},box);
+      [0,.25,.5,.75,1].forEach(function(s){el("line",{x1:m.l,x2:W-m.r,y1:y(s),y2:y(s),class:"gridl"},svg);var t=el("text",{x:m.l-6,y:y(s)+4,"text-anchor":"end"},svg);t.textContent=s.toFixed(2);});
+      [0,300,600,900,1200].forEach(function(t){var e=el("text",{x:x(t),y:H-10,"text-anchor":"middle"},svg);e.textContent=t;});
+      el("line",{x1:m.l,x2:m.l,y1:m.t,y2:H-m.b,class:"ax"},svg);el("line",{x1:m.l,x2:W-m.r,y1:H-m.b,y2:H-m.b,class:"ax"},svg);
+      el("path",{d:stepPath(c.zdv),fill:"none",stroke:C0,"stroke-width":2},svg);
+      el("path",{d:stepPath(c.combo),fill:"none",stroke:C1,"stroke-width":2},svg);
+      var vl=el("line",{y1:m.t,y2:H-m.b,stroke:"currentColor","stroke-dasharray":"3 3",opacity:.5},svg);
+      var d0=el("circle",{r:4,fill:C0},svg),d1=el("circle",{r:4,fill:C1},svg);
+      panels.push({c:c,vl:vl,d0:d0,d1:d1,read:box.querySelector(".read")});
+    });
+    upd();
+  }
+  function upd(){
+    var t=+document.getElementById("km-day").value;document.getElementById("km-day-out").textContent=t;
+    var i=Math.round(t/10);
+    panels.forEach(function(p){
+      var a=p.c.zdv[i],b=p.c.combo[i];
+      p.vl.setAttribute("x1",x(t));p.vl.setAttribute("x2",x(t));
+      p.d0.setAttribute("cx",x(t));p.d0.setAttribute("cy",y(a));p.d1.setAttribute("cx",x(t));p.d1.setAttribute("cy",y(b));
+      p.read.textContent="Day "+t+": ZDV "+(a*100).toFixed(1)+"% · Combination "+(b*100).toFixed(1)+"% event-free";
+    });
+  }
+  document.querySelectorAll("#km-viz .seg button").forEach(function(b){
+    b.addEventListener("click",function(){document.querySelectorAll("#km-viz .seg button").forEach(function(o){o.classList.toggle("on",o===b)});draw(b.getAttribute("data-set"));});
+  });
+  document.getElementById("km-day").addEventListener("input",upd);
+  draw("all");
+
+  // scatter
+  var host=document.getElementById("sc-chart"),SW=620,SH=330,sm={l:46,r:12,t:10,b:40};
+  var pts=D.scatter,xs=pts.map(function(p){return p[0]}),ys=pts.map(function(p){return p[1]});
+  function med(a){a=a.slice().sort(function(p,q){return p-q});var n=a.length;return n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2;}
+  var X0=20,X1=150,Y0=20,Y1=190;
+  var sx=function(v){return sm.l+(SW-sm.l-sm.r)*(v-X0)/(X1-X0)},sy=function(v){return sm.t+(SH-sm.t-sm.b)*(1-(v-Y0)/(Y1-Y0))};
+  var svg=el("svg",{viewBox:"0 0 "+SW+" "+SH,role:"img","aria-label":"Scatterplot of forest versus LLM predicted benefit for 789 test patients"},host);
+  [20,60,100,140,180].forEach(function(v){el("line",{x1:sm.l,x2:SW-sm.r,y1:sy(v),y2:sy(v),class:"gridl"},svg);var t=el("text",{x:sm.l-6,y:sy(v)+4,"text-anchor":"end"},svg);t.textContent=v;});
+  [20,50,80,110,140].forEach(function(v){var t=el("text",{x:sx(v),y:SH-sm.b+16,"text-anchor":"middle"},svg);t.textContent=v;});
+  var tx=el("text",{x:(sm.l+SW-sm.r)/2,y:SH-4,"text-anchor":"middle"},svg);tx.textContent="Forest: predicted benefit (days)";
+  var ty=el("text",{x:12,y:(sm.t+SH-sm.b)/2,"text-anchor":"middle",transform:"rotate(-90 12 "+((sm.t+SH-sm.b)/2)+")"},svg);ty.textContent="LLM: predicted benefit (days)";
+  var mx=med(xs),my=med(ys);
+  el("line",{x1:sx(mx),x2:sx(mx),y1:sm.t,y2:SH-sm.b,stroke:"currentColor","stroke-dasharray":"4 4",opacity:.45},svg);
+  el("line",{x1:sm.l,x2:SW-sm.r,y1:sy(my),y2:sy(my),stroke:"currentColor","stroke-dasharray":"4 4",opacity:.45},svg);
+  var tip=document.createElement("div");tip.className="tip";document.body.appendChild(tip);
+  pts.forEach(function(p){
+    var c=el("circle",{cx:sx(p[0]),cy:sy(p[1]),r:3.2,fill:"#4472C4","fill-opacity":.45},svg);
+    function show(e){tip.style.display="block";tip.textContent="Forest "+p[0]+" days · LLM "+p[1]+" days";var ev=e.touches?e.touches[0]:e;tip.style.left=(ev.clientX+12)+"px";tip.style.top=(ev.clientY+12)+"px";c.setAttribute("r",5.5);c.setAttribute("fill","#ED7D31");}
+    function hide(){tip.style.display="none";c.setAttribute("r",3.2);c.setAttribute("fill","#4472C4");}
+    c.addEventListener("mousemove",show);c.addEventListener("mouseleave",hide);c.addEventListener("touchstart",show,{passive:true});c.addEventListener("touchend",hide);
+  });
+})();
+</script>
+<script>
+(function(){
+  var NS="http://www.w3.org/2000/svg";
+  function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+  function txt(p,a,s){var t=el("text",a,p);t.textContent=s;return t;}
+  // state dependence forest plot
+  var SD={
+    main:[["Pooled logistic (no heterogeneity)",6.72,5.89,7.66,"–","Ignores stable person-level risk."],
+          ["GEE transition model",6.50,5.53,7.63,"–","Main transition model; adjusted for demographics, insurance, income, conditions, health, and year."],
+          ["Random intercept, initial conditions ignored",6.72,5.89,7.66,"0.00","Random-intercept SD collapsed to 0: with three transitions per person, the lagged outcome absorbed between-person differences."],
+          ["Random intercept, Wooldridge initial conditions",0.99,0.73,1.35,"1.94","Intercept tied to 2018 status and mean chronic conditions. Prior-year status adds almost nothing."],
+          ["Wooldridge, extended person means",1.00,0.74,1.36,"1.92","Adding person means of insurance and low income left the estimate unchanged."]],
+    sens:[["Top 5%, GEE transition model",9.62,7.56,12.25,"–","Stricter definition: crude persistence is even stronger."],
+          ["Top 5%, Wooldridge",0.17,0.12,0.25,"5.55","Falls below 1 with an implausibly large SD: the corrected estimate is fragile in a four-wave panel."],
+          ["Survey-weighted transition model",6.24,5.14,7.59,"–","Uses MEPS longitudinal weights and design-based standard errors."]]
+  };
+  var sdHost=document.getElementById("sd-chart"),read=document.getElementById("sd-read");
+  function drawSD(k){
+    sdHost.innerHTML="";var rows=SD[k],W=640,rh=34,L=300,R=24,H=rows.length*rh+36;
+    var lo=Math.log(0.1),hi=Math.log(15),x=function(v){return L+(W-L-R)*(Math.log(v)-lo)/(hi-lo)};
+    var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Odds ratios for prior high-cost status by model"},sdHost);
+    [0.1,0.25,0.5,1,2,5,10].forEach(function(v){el("line",{x1:x(v),x2:x(v),y1:4,y2:H-26,class:"gridl"},svg);txt(svg,{x:x(v),y:H-8,"text-anchor":"middle"},v);});
+    el("line",{x1:x(1),x2:x(1),y1:4,y2:H-26,stroke:"currentColor","stroke-dasharray":"4 3",opacity:.6},svg);
+    rows.forEach(function(r,i){
+      var y=14+i*rh,g=el("g",{style:"cursor:default"},svg);
+      el("rect",{x:0,y:y-12,width:W,height:rh-4,fill:"transparent"},g);
+      txt(g,{x:L-10,y:y+4,"text-anchor":"end"},r[0]);
+      var col=r[1]<2?"#ED7D31":"#4472C4";
+      el("line",{x1:x(r[2]),x2:x(r[3]),y1:y,y2:y,stroke:col,"stroke-width":2.5},g);
+      el("circle",{cx:x(r[1]),cy:y,r:5,fill:col},g);
+      function on(){read.textContent=r[0]+": OR "+r[1].toFixed(2)+" ("+r[2].toFixed(2)+"–"+r[3].toFixed(2)+"), random-intercept SD "+r[4]+". "+r[5];}
+      g.addEventListener("mouseenter",on);g.addEventListener("click",on);
+    });
+    read.textContent="Hover or tap a model to read it.";
+  }
+  document.querySelectorAll("#sd-seg button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#sd-seg button").forEach(function(o){o.classList.toggle("on",o===b)});drawSD(b.dataset.k);});});
+  drawSD("main");
+
+  // prediction bars
+  var PR=[["P1: prior status and spending",0.825,0.805,0.844,43,0.074],["P2: + demographics, insurance, income",0.823,0.803,0.842,43,0.073],["P3: + conditions, health, utilization",0.836,0.817,0.854,45,0.071],["Gradient boosted trees (P3 predictors)",0.837,0.819,0.856,46,0.070],["P3 trained on 2018–2019 only",0.834,0.816,0.852,45,0.072]];
+  var NOTES={auc:"Area under the ROC curve on the held-out 2021 year (n = 4,943; 495 high-cost), with DeLong 95% CI. Axis starts at 0.75.",cap:"Share of 2021 high-cost adults found among the 10% with the highest predicted risk (equal to PPV in that group).",brier:"Mean squared error of predicted probabilities; lower is better. Axis starts at 0.065."};
+  var prHost=document.getElementById("pr-chart");
+  function drawPR(m){
+    prHost.innerHTML="";document.getElementById("pr-note").textContent=NOTES[m];
+    var W=640,rh=32,L=300,R=70,H=PR.length*rh+30,lo,hi,fmt;
+    if(m==="auc"){lo=.75;hi=.9;fmt=function(v){return v.toFixed(3)}}else if(m==="cap"){lo=0;hi=60;fmt=function(v){return v+"%"}}else{lo=.065;hi=.077;fmt=function(v){return v.toFixed(3)}}
+    var x=function(v){return L+(W-L-R)*(v-lo)/(hi-lo)};
+    var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Prediction performance by model"},prHost);
+    PR.forEach(function(r,i){
+      var y=8+i*rh,v=m==="auc"?r[1]:m==="cap"?r[4]:r[5];
+      txt(svg,{x:L-10,y:y+15,"text-anchor":"end"},r[0]);
+      el("rect",{x:L,y:y+2,width:Math.max(1,x(v)-L),height:rh-12,rx:3,fill:i===3?"#ED7D31":"#4472C4",opacity:.85},svg);
+      if(m==="auc"){el("line",{x1:x(r[2]),x2:x(r[3]),y1:y+(rh-8)/2,y2:y+(rh-8)/2,stroke:"currentColor","stroke-width":1.5,opacity:.6},svg);}
+      txt(svg,{x:(m==="auc"?x(r[3]):x(v))+6,y:y+15},fmt(v));
+    });
+    txt(svg,{x:L,y:H-4,"text-anchor":"middle"},fmt(lo));
+  }
+  document.querySelectorAll("#pr-seg button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#pr-seg button").forEach(function(o){o.classList.toggle("on",o===b)});drawPR(b.dataset.m);});});
+  drawPR("auc");
+
+  // equity bars
+  var EQ={race:[["Hispanic",44,77,22,210],["NH White",44,314,27,859],["NH Black",48,69,25,276],["NH Asian/Other",54,35,27,97]],
+          ins:[["Any private",31,256,22,688],["Public only",62,231,31,726],["Uninsured",12,8,4,28]]};
+  var eqHost=document.getElementById("eq-chart");
+  function drawEQ(g){
+    eqHost.innerHTML="";var rows=EQ[g],W=640,rh=52,L=140,R=150,H=rows.length*rh+26;
+    var x=function(v){return L+(W-L-R)*v/70};
+    var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Share flagged by group"},eqHost);
+    [0,20,40,60].forEach(function(v){el("line",{x1:x(v),x2:x(v),y1:2,y2:H-20,class:"gridl"},svg);txt(svg,{x:x(v),y:H-6,"text-anchor":"middle"},v+"%");});
+    rows.forEach(function(r,i){
+      var y=6+i*rh;txt(svg,{x:L-10,y:y+22,"text-anchor":"end"},r[0]);
+      el("rect",{x:L,y:y,width:x(r[1])-L,height:18,rx:3,fill:"#1b6ca8"},svg);txt(svg,{x:x(r[1])+6,y:y+13},r[1]+"% of high-cost (n = "+r[2]+")");
+      el("rect",{x:L,y:y+21,width:x(r[3])-L,height:18,rx:3,fill:"#a9c9e2"},svg);txt(svg,{x:x(r[3])+6,y:y+34},r[3]+"% of 3+ conditions (n = "+r[4]+")");
+    });
+  }
+  document.querySelectorAll("#eq-seg button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#eq-seg button").forEach(function(o){o.classList.toggle("on",o===b)});drawEQ(b.dataset.g);});});
+  drawEQ("race");
+})();
+</script>
 </body>
 </html>
