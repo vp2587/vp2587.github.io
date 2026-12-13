@@ -154,6 +154,24 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding-block:20px;color
 .mini th,.mini td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left}
 .mini th{color:var(--muted);font-weight:600}
 .tip{position:fixed;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:4px 8px;font-size:.82rem;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;z-index:20}
+.frame-box{border:1px solid var(--line);border-radius:6px;background:var(--bg);min-height:80px;padding:6px 10px}
+.frame-box iframe{width:100%;height:760px;border:0;display:block}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 18px;font-size:.9rem}
+.calc label{display:flex;flex-direction:column;gap:2px}
+.calc input[type=range]{accent-color:var(--accent)}
+.calc select{font:inherit;padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg)}
+.calc .tg{display:flex;gap:6px;align-items:center;flex-direction:row}
+.calc-out{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:12px}
+.calc-out div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.calc-out b{display:block;font-size:1.35rem}
+.calc-out span{color:var(--muted);font-size:.85rem}
+.steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.steps button{font:inherit;font-size:.88rem;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:6px 10px;border-radius:6px;cursor:pointer}
+.steps button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+.steps .arr{color:var(--muted)}
+.step-detail{margin-top:12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 14px;font-size:.94rem}
+.step-detail h4{margin:0 0 4px}
+.step-detail p{margin:0 0 6px}
 </style>
 <style>html{-webkit-text-size-adjust:100%}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 </head>
@@ -373,6 +391,11 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding-block:20px;color
           <div class="stat"><b>100 yrs</b><span>Longest projection</span></div>
           <div class="stat"><b>51.7M</b><span>2026 starting population</span></div>
         </div>
+                <div class="viz" id="kr-viz">
+          <div class="viz-head"><h3>Try the simulator</h3><div class="seg"><button type="button" id="kr-load" class="on">Load it here</button></div></div>
+          <p class="viz-note">The full tool runs below. Move the fertility, migration, and horizon sliders to watch the pyramid and dependency ratio respond.</p>
+          <div id="kr-frame" class="frame-box"><p class="viz-note">Click "Load it here" to open the live simulator in this page.</p></div>
+        </div>
         <div class="btns" style="justify-content:flex-start">
           <a class="btn" href="https://vp2587.github.io/korean_taxable_wages/">Open the simulator</a>
           <a class="btn" href="https://github.com/vp2587/korean_taxable_wages">Code</a>
@@ -397,6 +420,13 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding-block:20px;color
             </tbody>
           </table>
         </div>
+              <div class="viz" id="cv-viz">
+          <div class="viz-head"><h3>Did complexity pay off?</h3>
+            <div class="seg" id="cv-seg"><button type="button" data-f="all" class="on">All models</button><button type="button" data-f="Simpler">Simpler</button><button type="button" data-f="Advanced">Advanced</button></div></div>
+          <p class="viz-note">Held-out test AUC for the six classifiers (axis starts at 0.80). Filter by model type to compare the simpler and advanced groups.</p>
+          <div id="cv-chart"></div>
+          <p class="viz-note" id="cv-read"></p>
+        </div>
       </article>
 
       <article id="breast-cancer-pfs">
@@ -408,6 +438,17 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding-block:20px;color
           <div class="stat"><b>0.684</b><span>Test RMSE, 1990–95 model</span></div>
           <div class="stat"><b>0.829</b><span>Same model on 2000–05 cohort</span></div>
           <div class="stat"><b>0.667</b><span>Test RMSE, refit on 2000–05</span></div>
+        </div>
+                <div class="viz" id="bc-viz">
+          <div class="viz-head"><h3>What changed between cohorts?</h3>
+            <div class="seg" id="bc-seg"><button type="button" data-s="pct" class="on">% change in PFS</button><button type="button" data-s="coef">Log-scale coefficient</button></div></div>
+          <p class="viz-note">LASSO coefficients from the 1990–95 model (blue) and the 2000–05 refit (orange). A coefficient of 0 means LASSO dropped the term. Hover a row to compare.</p>
+          <div id="bc-chart"></div>
+          <p class="viz-note" id="bc-read">&nbsp;</p>
+          <h3 style="margin-top:14px">Try a patient profile</h3>
+          <p class="viz-note">Predicted log-PFS from each cohort's LASSO model, using the published coefficients. The models describe associations, not causal treatment effects.</p>
+          <div class="calc" id="bc-calc"></div>
+          <div class="calc-out" id="bc-out"></div>
         </div>
         <div class="btns" style="justify-content:flex-start">
           <a class="btn" href="https://github.com/heather-lu/breast-cancer-pfs-prediction">Code</a>
@@ -425,6 +466,15 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding-block:20px;color
           <div class="stat"><b>4–0</b><span>Croatia in shootouts</span></div>
           <div class="stat"><b>51</b><span>Goals in the 90th minute</span></div>
         </div>
+              <div class="viz" id="wc-viz">
+          <div class="viz-head"><h3>Explore the tournaments</h3>
+            <div class="seg" id="wc-seg"><button type="button" data-y="all" class="on">2014–2022</button><button type="button" data-y="2014">2014</button><button type="button" data-y="2018">2018</button><button type="button" data-y="2022">2022</button></div></div>
+          <p class="viz-note" id="wc-sum"></p>
+          <div class="seg" id="wc-tab" style="margin-bottom:10px"><button type="button" data-t="min" class="on">Goals by minute</button><button type="button" data-t="sc">Top scorers</button><button type="button" data-t="rec">Team records</button><button type="button" data-t="so">Shootouts</button></div>
+          <div id="wc-chart"></div>
+          <p class="viz-note" id="wc-read">&nbsp;</p>
+          <p class="viz-note">Rebuilt here from the same public source (jfjelstul/worldcup), men's tournaments only, own goals excluded. Goals in stoppage time count toward the 45th, 90th, 105th, or 120th minute. Matches decided on penalties count as draws.</p>
+        </div>
       </article>
 
       <article id="congestion-pricing">
@@ -436,6 +486,12 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding-block:20px;color
           <div class="stat"><b>15.8M</b><span>Daily origin–destination rows</span></div>
           <div class="stat"><b>68</b><span>Weekly mobility files</span></div>
           <div class="stat"><b>7</b><span>Business categories</span></div>
+        </div>
+              <div class="viz" id="cp-viz">
+          <div class="viz-head"><h3>How the pipeline works</h3></div>
+          <p class="viz-note">Click a step to see what it does. The underlying Advan data is licensed, so the page shows the method rather than the data.</p>
+          <div class="steps" id="cp-steps"></div>
+          <div class="step-detail" id="cp-detail"></div>
         </div>
       </article>
     </div>
@@ -695,6 +751,113 @@ document.addEventListener("click",function(e){
   }
   document.querySelectorAll("#eq-seg button").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("#eq-seg button").forEach(function(o){o.classList.toggle("on",o===b)});drawEQ(b.dataset.g);});});
   drawEQ("race");
+})();
+</script>
+<script>window.WC_DATA={"all":{"scorers":[["Kylian Mbappé","France",12],["Lionel Messi","Argentina",12],["Harry Kane","England",8],["Neymar","Brazil",8],["Cristiano Ronaldo","Portugal",6],["Ivan Perišić","Croatia",6],["Enner Valencia","Ecuador",6],["James Rodríguez","Colombia",6],["Xherdan Shaqiri","Switzerland",5],["Romelu Lukaku","Belgium",5]],"byMinute":[2,1,2,6,6,5,5,2,2,4,6,3,3,3,0,3,6,4,2,4,2,3,7,4,1,7,3,3,5,1,7,5,2,5,9,7,1,5,5,4,3,3,4,8,13,1,3,11,4,8,10,4,5,7,6,2,6,8,6,3,5,9,2,6,6,5,4,9,7,6,8,4,10,6,6,4,1,7,3,7,7,8,5,4,3,4,3,5,3,51,0,1,1,0,0,0,0,0,0,0,1,0,0,0,2,0,1,1,1,0,0,0,1,0,1,0,1,2,0,2],"records":[["France",14,3,2],["Belgium",11,1,3],["Argentina",10,4,4],["Brazil",9,4,4],["Netherlands",8,4,0],["Germany",8,2,3],["Croatia",7,6,4],["Uruguay",7,1,4],["England",6,3,6],["Colombia",6,1,2]],"shootouts":[["Croatia",4,0],["Argentina",3,0],["England",1,0],["Morocco",1,0],["Brazil",1,1],["Costa Rica",1,1],["Russia",1,1],["Netherlands",1,2],["Chile",0,1],["Colombia",0,1],["Denmark",0,1],["France",0,1],["Greece",0,1],["Japan",0,1],["Spain",0,2]],"goals":493,"matches":192},"2014":{"scorers":[["James Rodríguez","Colombia",6],["Thomas Müller","Germany",5],["Lionel Messi","Argentina",4],["Neymar","Brazil",4],["Robin van Persie","Netherlands",4],["André Schürrle","Germany",3],["Karim Benzema","France",3],["Xherdan Shaqiri","Switzerland",3],["Enner Valencia","Ecuador",3],["Arjen Robben","Netherlands",3]],"byMinute":[1,0,2,1,2,2,1,1,0,0,2,2,1,1,0,1,4,2,0,2,1,1,2,2,1,3,1,2,3,0,2,2,0,1,3,1,1,1,1,1,0,1,1,2,4,0,1,3,1,4,1,1,1,3,2,0,2,2,1,1,2,1,1,4,2,1,1,2,3,2,3,4,3,2,2,0,1,2,2,4,3,5,1,2,2,1,2,2,0,13,0,1,1,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,0,0,0,1,0,2],"records":[["Germany",6,1,0],["Netherlands",5,2,0],["Argentina",5,1,1],["Belgium",4,0,1],["Colombia",4,0,1],["Brazil",3,2,2],["France",3,1,1],["Costa Rica",2,3,0],["Chile",2,1,1],["Mexico",2,1,1]],"shootouts":[["Argentina",1,0],["Brazil",1,0],["Costa Rica",1,1],["Netherlands",1,1],["Chile",0,1],["Greece",0,1]],"goals":166,"matches":64},"2018":{"scorers":[["Harry Kane","England",6],["Antoine Griezmann","France",4],["Cristiano Ronaldo","Portugal",4],["Denis Cheryshev","Russia",4],["Romelu Lukaku","Belgium",4],["Kylian Mbappé","France",4],["Eden Hazard","Belgium",3],["Ivan Perišić","Croatia",3],["Edinson Cavani","Uruguay",3],["Artem Dzyuba","Russia",3]],"byMinute":[1,0,0,4,2,2,2,1,0,1,2,1,1,2,0,1,0,2,2,1,0,2,2,1,0,1,0,1,0,1,3,1,0,2,2,2,0,2,2,3,2,0,1,1,4,0,1,3,1,3,6,2,2,1,2,2,2,2,5,1,1,5,0,1,2,3,0,3,3,1,3,0,2,2,3,2,0,2,0,1,1,1,0,0,0,2,0,3,1,21,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0],"records":[["France",6,1,0],["Belgium",6,0,1],["Croatia",4,2,1],["Uruguay",4,0,1],["Brazil",3,1,1],["England",3,1,3],["Sweden",3,0,2],["Russia",2,2,1],["Colombia",2,1,1],["Mexico",2,0,2]],"shootouts":[["Croatia",2,0],["England",1,0],["Russia",1,1],["Colombia",0,1],["Denmark",0,1],["Spain",0,1]],"goals":157,"matches":64},"2022":{"scorers":[["Kylian Mbappé","France",8],["Lionel Messi","Argentina",7],["Julián Álvarez","Argentina",4],["Olivier Giroud","France",4],["Cody Gakpo","Netherlands",3],["Bukayo Saka","England",3],["Álvaro Morata","Spain",3],["Richarlison","Brazil",3],["Marcus Rashford","England",3],["Gonçalo Ramos","Portugal",3]],"byMinute":[0,1,0,1,2,1,2,0,2,3,2,0,1,0,0,1,2,0,0,1,1,0,3,1,0,3,2,0,2,0,2,2,2,2,4,4,0,2,2,0,1,2,2,5,5,1,1,5,2,1,3,1,2,3,2,0,2,4,0,1,2,3,1,1,2,1,3,4,1,3,2,0,5,2,1,2,0,3,1,2,3,2,4,2,1,1,1,0,2,17,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0,1,1,0,0],"records":[["France",5,1,1],["Argentina",4,2,1],["Morocco",3,2,2],["Netherlands",3,2,0],["Brazil",3,1,1],["England",3,1,1],["Portugal",3,0,2],["Croatia",2,4,1],["Japan",2,1,1],["Australia",2,0,2]],"shootouts":[["Argentina",2,0],["Croatia",2,0],["Morocco",1,0],["Brazil",0,1],["France",0,1],["Japan",0,1],["Netherlands",0,1],["Spain",0,1]],"goals":170,"matches":64}};</script>
+<script>
+(function(){
+  var NS="http://www.w3.org/2000/svg",C0="#4472C4",C1="#ED7D31";
+  function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+  function txt(p,a,s){var t=el("text",a,p);t.textContent=s;return t;}
+  function seg(id,fn){var bs=document.querySelectorAll("#"+id+" button");bs.forEach(function(b){b.addEventListener("click",function(){bs.forEach(function(o){o.classList.toggle("on",o===b)});fn(b);});});}
+
+  // Korea: lazy iframe
+  var kb=document.getElementById("kr-load");
+  if(kb) kb.addEventListener("click",function(){var box=document.getElementById("kr-frame");if(box.querySelector("iframe"))return;box.innerHTML='<iframe src="https://vp2587.github.io/korean_taxable_wages/" title="South Korea population and taxable wage simulator" loading="lazy"></iframe>';kb.textContent="Loaded";});
+
+  // COVID AUC
+  var CV=[["SVM (linear)","Advanced",0.882],["Elastic-net logistic","Simpler",0.880],["AdaBoost","Advanced",0.877],["Logistic regression","Simpler",0.874],["SVM (radial)","Advanced",0.857],["Random forest","Advanced",0.849]];
+  function drawCV(f){
+    var h=document.getElementById("cv-chart");h.innerHTML="";var W=640,rh=30,L=180,R=60,H=CV.length*rh+26,lo=.8,hi=.9,x=function(v){return L+(W-L-R)*(v-lo)/(hi-lo)};
+    var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Test AUC by model"},h);
+    [.8,.825,.85,.875,.9].forEach(function(v){el("line",{x1:x(v),x2:x(v),y1:2,y2:H-20,class:"gridl"},svg);txt(svg,{x:x(v),y:H-6,"text-anchor":"middle"},v.toFixed(3));});
+    CV.forEach(function(r,i){var y=6+i*rh,on=f==="all"||r[1]===f;
+      txt(svg,{x:L-10,y:y+15,"text-anchor":"end",opacity:on?1:.35},r[0]);
+      el("rect",{x:L,y:y+3,width:x(r[2])-L,height:rh-12,rx:3,fill:r[1]==="Simpler"?C0:C1,opacity:on?.9:.15},svg);
+      txt(svg,{x:x(r[2])+6,y:y+15,opacity:on?1:.35},r[2].toFixed(3));});
+    var sub=CV.filter(function(r){return f==="all"||r[1]===f}),best=sub[0],worst=sub[sub.length-1];
+    document.getElementById("cv-read").textContent=(f==="all"?"All six models":f+" models")+" span "+worst[2].toFixed(3)+" to "+best[2].toFixed(3)+" (best: "+best[0]+"). Blue = simpler, orange = advanced.";
+  }
+  if(document.getElementById("cv-chart")){seg("cv-seg",function(b){drawCV(b.dataset.f)});drawCV("all");}
+
+  // Breast cancer coefficients (published LASSO fits)
+  var BC=[["Age (per year)","age",-0.001738541,-0.001056893],["Postmenopausal","menopause1",0,-0.030385590],["Black (vs White)","race2",0,-0.016998229],["Asian (vs White)","race3",0.005695736,0],["Hispanic (vs White)","race4",-0.024402590,0.039220631],["BMI (per unit)","bmi",0,-0.006005407],["Tumor size (per cm)","tumor_size",-0.047114496,-0.045470355],["Grade 2 (vs 1)","tumor_grade2",0,0.079335320],["Grade 3 (vs 1)","tumor_grade3",-0.104548373,-0.113867622],["Lymph nodes (per node)","lymph_nodes",-0.062144518,-0.029558059],["ER positive","ER1",0.208395550,0.152841082],["PR positive","PR1",0,0.032199936],["HER2 positive","HER21",-0.128160939,0.026412723],["Ki-67 (per %)","Ki67",-0.005143791,-0.003987201],["Stage II (vs I)","stage2",0.015762828,0],["Stage III (vs I)","stage3",0,-0.031408696],["Mastectomy","surgery1",0,-0.035872647],["Chemotherapy","chemo1",0,-0.006697300],["Hormonal therapy","hormonal_therapy1",0.136572696,0.202269382]];
+  var INT=[2.600416237,3.072693034],bcRead=document.getElementById("bc-read");
+  function drawBC(sc){
+    var h=document.getElementById("bc-chart");if(!h)return;h.innerHTML="";
+    var W=640,rh=22,L=190,R=20,H=BC.length*rh+30,tr=function(b){return sc==="pct"?(Math.exp(b)-1)*100:b};
+    var lo=sc==="pct"?-15:-0.15,hi=sc==="pct"?25:0.22,x=function(v){return L+(W-L-R)*(v-lo)/(hi-lo)};
+    var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"LASSO coefficients by cohort"},h);
+    var ticks=sc==="pct"?[-10,0,10,20]:[-0.1,0,0.1,0.2];
+    ticks.forEach(function(v){el("line",{x1:x(v),x2:x(v),y1:2,y2:H-22,class:v===0?"ax":"gridl"},svg);txt(svg,{x:x(v),y:H-8,"text-anchor":"middle"},sc==="pct"?(v>0?"+":"")+v+"%":v);});
+    BC.forEach(function(r,i){var y=10+i*rh,a=tr(r[2]),b=tr(r[3]),g=el("g",{},svg);
+      el("rect",{x:0,y:y-10,width:W,height:rh,fill:"transparent"},g);
+      txt(g,{x:L-10,y:y+4,"text-anchor":"end"},r[0]);
+      el("line",{x1:x(a),x2:x(b),y1:y,y2:y,stroke:"currentColor",opacity:.3,"stroke-width":2},g);
+      el("circle",{cx:x(a),cy:y,r:4.5,fill:C0},g);el("circle",{cx:x(b),cy:y,r:4.5,fill:C1},g);
+      function on(){var f=function(v,c){return c===0?"dropped by LASSO":(sc==="pct"?((Math.exp(c)-1)*100).toFixed(1)+"% PFS":"β = "+c.toFixed(3))};bcRead.textContent=r[0]+": 1990–95 "+f(a,r[2])+" · 2000–05 "+f(b,r[3]);}
+      g.addEventListener("mouseenter",on);g.addEventListener("click",on);});
+  }
+  if(document.getElementById("bc-chart")){seg("bc-seg",function(b){drawBC(b.dataset.s)});drawBC("pct");
+    var F=[["age","Age",25,85,55,1],["bmi","BMI",16,46,26,.5],["tumor_size","Tumor size (cm)",0.3,8.3,3.1,.1],["lymph_nodes","Positive lymph nodes",0,16,2,1],["Ki67","Ki-67 (%)",1,62,21.6,.5]];
+    var S=[["menopause","Menopausal status",[["0","Pre"],["1","Post"]]],["race","Race/ethnicity",[["1","White"],["2","Black"],["3","Asian"],["4","Hispanic"]]],["tumor_grade","Tumor grade",[["1","1"],["2","2"],["3","3"]]],["stage","Stage",[["1","I"],["2","II"],["3","III"]]],["ER","ER",[["1","Positive"],["0","Negative"]]],["PR","PR",[["1","Positive"],["0","Negative"]]],["HER2","HER2",[["0","Negative"],["1","Positive"]]],["surgery","Surgery",[["0","Breast-conserving"],["1","Mastectomy"]]],["chemo","Chemotherapy",[["0","No"],["1","Yes"]]],["hormonal_therapy","Hormonal therapy",[["1","Yes"],["0","No"]]]];
+    var c=document.getElementById("bc-calc"),html="";
+    F.forEach(function(f){html+='<label>'+f[1]+': <output id="o-'+f[0]+'">'+f[4]+'</output><input type="range" id="i-'+f[0]+'" min="'+f[2]+'" max="'+f[3]+'" step="'+f[5]+'" value="'+f[4]+'"></label>';});
+    S.forEach(function(s){html+='<label>'+s[1]+'<select id="i-'+s[0]+'">'+s[2].map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>'}).join("")+'</select></label>';});
+    c.innerHTML=html;
+    function pred(k){var v={};F.forEach(function(f){v[f[0]]=+document.getElementById("i-"+f[0]).value;document.getElementById("o-"+f[0]).textContent=v[f[0]];});
+      S.forEach(function(s){v[s[0]]=document.getElementById("i-"+s[0]).value;});
+      var d={age:v.age,bmi:v.bmi,tumor_size:v.tumor_size,lymph_nodes:v.lymph_nodes,Ki67:v.Ki67,menopause1:+(v.menopause==="1"),race2:+(v.race==="2"),race3:+(v.race==="3"),race4:+(v.race==="4"),tumor_grade2:+(v.tumor_grade==="2"),tumor_grade3:+(v.tumor_grade==="3"),ER1:+(v.ER==="1"),PR1:+(v.PR==="1"),HER21:+(v.HER2==="1"),stage2:+(v.stage==="2"),stage3:+(v.stage==="3"),surgery1:+(v.surgery==="1"),chemo1:+(v.chemo==="1"),hormonal_therapy1:+(v.hormonal_therapy==="1")};
+      var s=INT[k];BC.forEach(function(r){s+=r[2+k]*d[r[1]];});return s;}
+    function upd(){var a=pred(0),b=pred(1),diff=(Math.exp(b-a)-1)*100;
+      document.getElementById("bc-out").innerHTML='<div><b style="color:'+C0+'">'+a.toFixed(2)+'</b><span>Predicted log-PFS, 1990–95 model</span></div><div><b style="color:'+C1+'">'+b.toFixed(2)+'</b><span>Predicted log-PFS, 2000–05 model</span></div><div><b>'+(diff>0?"+":"")+diff.toFixed(0)+'%</b><span>PFS under the later model vs. the earlier one</span></div>';}
+    c.addEventListener("input",upd);c.addEventListener("change",upd);upd();
+  }
+
+  // World Cup
+  var WC=window.WC_DATA,wy="all",wt="min";
+  function drawWC(){
+    if(!WC)return;var d=WC[wy],h=document.getElementById("wc-chart"),rd=document.getElementById("wc-read");h.innerHTML="";rd.innerHTML="&nbsp;";
+    document.getElementById("wc-sum").textContent=(wy==="all"?"2014, 2018 and 2022":wy)+": "+d.matches+" matches, "+d.goals+" goals (own goals excluded).";
+    var W=640;
+    if(wt==="min"){var H=240,L=34,R=8,T=10,B=28,mx=Math.max.apply(null,d.byMinute),bw=(W-L-R)/120;
+      var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Goals by minute"},h),y=function(v){return T+(H-T-B)*(1-v/mx)};
+      [0,Math.round(mx/2),mx].forEach(function(v){el("line",{x1:L,x2:W-R,y1:y(v),y2:y(v),class:"gridl"},svg);txt(svg,{x:L-6,y:y(v)+4,"text-anchor":"end"},v);});
+      [1,15,30,45,60,75,90,105,120].forEach(function(m){txt(svg,{x:L+(m-.5)*bw,y:H-10,"text-anchor":"middle"},m);});
+      d.byMinute.forEach(function(v,i){var m=i+1,r=el("rect",{x:L+i*bw+.5,y:y(v),width:Math.max(bw-1,1),height:H-B-y(v),fill:(m===45||m===90||m===105||m===120)?C1:C0,opacity:.85},svg);
+        var hit=el("rect",{x:L+i*bw,y:T,width:bw,height:H-T-B,fill:"transparent"},svg);
+        function on(){rd.textContent="Minute "+m+(m>90?" (extra time)":"")+": "+v+" goal"+(v===1?"":"s")+((m===45||m===90||m===105||m===120)?", including stoppage time":"");}
+        hit.addEventListener("mouseenter",on);hit.addEventListener("click",on);});
+      rd.textContent="Hover a bar. Orange bars include stoppage time.";
+    } else {
+      var rows=wt==="sc"?d.scorers:wt==="rec"?d.records:d.shootouts;
+      if(!rows.length){h.innerHTML='<p class="viz-note">No penalty shootouts.</p>';return;}
+      var rh=26,L=200,R=110,H=rows.length*rh+8,mx=Math.max.apply(null,rows.map(function(r){return wt==="sc"?r[2]:wt==="rec"?r[1]+r[2]+r[3]:r[1]+r[2]}));
+      var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Tournament table"},h),x=function(v){return (W-L-R)*v/mx};
+      rows.forEach(function(r,i){var y=4+i*rh;
+        if(wt==="sc"){txt(svg,{x:L-10,y:y+15,"text-anchor":"end"},r[0]+" ("+r[1]+")");el("rect",{x:L,y:y+3,width:x(r[2]),height:rh-10,rx:3,fill:C0},svg);txt(svg,{x:L+x(r[2])+6,y:y+15},r[2]+" goals");}
+        else if(wt==="rec"){txt(svg,{x:L-10,y:y+15,"text-anchor":"end"},r[0]);var a=x(r[1]),b=x(r[2]),c=x(r[3]);
+          el("rect",{x:L,y:y+3,width:a,height:rh-10,fill:"#2e8b57"},svg);el("rect",{x:L+a,y:y+3,width:b,height:rh-10,fill:"#a0a7b1"},svg);el("rect",{x:L+a+b,y:y+3,width:c,height:rh-10,fill:"#c0504d"},svg);
+          txt(svg,{x:L+a+b+c+6,y:y+15},r[1]+"W "+r[2]+"D "+r[3]+"L");}
+        else {txt(svg,{x:L-10,y:y+15,"text-anchor":"end"},r[0]);el("rect",{x:L,y:y+3,width:x(r[1]),height:rh-10,fill:"#2e8b57"},svg);el("rect",{x:L+x(r[1]),y:y+3,width:x(r[2]),height:rh-10,fill:"#c0504d"},svg);txt(svg,{x:L+x(r[1]+r[2])+6,y:y+15},r[1]+" won, "+r[2]+" lost");}
+      });
+      rd.textContent=wt==="sc"?"Top 10 scorers.":wt==="rec"?"Top 10 teams by wins. Green = won, gray = drawn, red = lost.":"Every team that went to a penalty shootout. Green = won, red = lost.";
+    }
+  }
+  if(document.getElementById("wc-chart")){seg("wc-seg",function(b){wy=b.dataset.y;drawWC()});seg("wc-tab",function(b){wt=b.dataset.t;drawWC()});drawWC();}
+
+  // Congestion pricing pipeline
+  var CP=[["Weekly visit files","68 weekly Advan/SafeGraph Weekly Patterns Plus files, December 23, 2024 to February 9, 2025. Each row is a place, with counts of visitors by home census tract and visits by day."],
+    ["Tract to ZIP","Each visitor's home census tract is mapped to a ZIP code with a tract-to-ZIP crosswalk, so origins and destinations share one geography."],
+    ["Unknown-home correction","Some visitors have no recorded home tract. Known home-tract counts are rescaled proportionally so they add up to the place's total visitor count."],
+    ["Spread across days","Weekly counts are distributed to individual days using each place's visits-by-day profile, giving a daily series."],
+    ["NYC ZIPs and 7 categories","Flows are kept for NYC ZIP codes and grouped into 7 business categories by NAICS code."],
+    ["15.8M-row dataset","The result is a daily ZIP-code origin–destination dataset of 15.8 million rows, built in Python on Google Colab as a port of the lab's R workflow."],
+    ["Before vs. after","30 days after the January 5, 2025 toll start are compared with a 13-day baseline, grouped by borough in heatmaps. The baseline overlaps the winter holidays, so the results are preliminary."]];
+  var cs=document.getElementById("cp-steps");
+  if(cs){cs.innerHTML=CP.map(function(s,i){return (i?'<span class="arr">→</span>':'')+'<button type="button" data-i="'+i+'">'+(i+1)+". "+s[0]+'</button>'}).join("");
+    function show(i){cs.querySelectorAll("button").forEach(function(b){b.classList.toggle("on",+b.dataset.i===i)});document.getElementById("cp-detail").innerHTML="<h4>Step "+(i+1)+": "+CP[i][0]+"</h4><p>"+CP[i][1]+"</p>";}
+    cs.addEventListener("click",function(e){var b=e.target.closest("button");if(b)show(+b.dataset.i)});show(0);}
 })();
 </script>
 </body>
